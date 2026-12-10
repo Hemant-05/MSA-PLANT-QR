@@ -7,6 +7,7 @@ import QRCode from 'qrcode';
 import archiver from 'archiver';
 import { parse } from 'csv-parse/sync';
 import { randomBytes, createHash } from 'node:crypto';
+import { mkdirSync } from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { db } from './db.js';
@@ -17,7 +18,10 @@ const storage = path.resolve(process.env.STORAGE_DIR || 'storage');
 const publicFiles = path.join(storage, 'public');
 const privateFiles = path.join(storage, 'private');
 const staging = path.join(storage, 'staging');
-await Promise.all([publicFiles, privateFiles, staging].map(directory => fs.mkdir(directory, { recursive: true })));
+// Hostinger loads this entry point with require(), so startup must stay synchronous.
+for (const directory of [publicFiles, privateFiles, staging]) {
+  mkdirSync(directory, { recursive: true });
+}
 
 const production = process.env.NODE_ENV === 'production';
 const cookieOptions = { httpOnly: true, secure: production, sameSite: 'strict', path: '/' };
