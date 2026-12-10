@@ -1,0 +1,6 @@
+CREATE TABLE plants (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY, code VARCHAR(40) NOT NULL UNIQUE, name VARCHAR(255) NOT NULL, token CHAR(48) CHARACTER SET ascii COLLATE ascii_bin NOT NULL UNIQUE, image_key VARCHAR(100) NOT NULL, pdf_key VARCHAR(100) NOT NULL, active BOOLEAN NOT NULL DEFAULT TRUE, featured BOOLEAN NOT NULL DEFAULT FALSE, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE admins (id INT AUTO_INCREMENT PRIMARY KEY, username VARCHAR(100) UNIQUE NOT NULL, password_hash VARCHAR(255) NOT NULL);
+CREATE TABLE sessions (token_hash CHAR(64) PRIMARY KEY, admin_id INT NOT NULL, expires_at DATETIME NOT NULL, FOREIGN KEY(admin_id) REFERENCES admins(id));
+CREATE TABLE settings (id INT PRIMARY KEY, title VARCHAR(255) NOT NULL, about TEXT NOT NULL, intro TEXT NOT NULL);
+INSERT INTO settings VALUES(1,'Herbal Garden','Our company information will be updated soon.','Discover our living collection of herbal and medicinal plants.');
+CREATE TABLE gallery (id INT AUTO_INCREMENT PRIMARY KEY, file_key VARCHAR(100) NOT NULL, kind ENUM('image','video') NOT NULL, caption VARCHAR(255) NOT NULL DEFAULT '');
