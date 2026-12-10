@@ -21,7 +21,7 @@ const staging = path.join(storage, 'staging');
 // Hostinger loads this entry point with require(), so startup must stay synchronous.
 for (const directory of [publicFiles, privateFiles, staging]) {
   mkdirSync(directory, { recursive: true });
-}
+} 
 
 const production = process.env.NODE_ENV === 'production';
 const cookieOptions = { httpOnly: true, secure: production, sameSite: 'strict', path: '/' };
