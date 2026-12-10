@@ -1,8 +1,261 @@
-import React,{useState,useEffect} from 'react';import{createRoot}from'react-dom/client';import './style.css';
-const media=k=>'/media/'+encodeURIComponent(k);async function api(p,options={}){const r=await fetch('/api'+p,options);const j=await r.json();if(!r.ok)throw Error(j.error||'Request failed');return j}const json=(method,body)=>({method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});function useLoad(p){const [data,set]=useState(null),[error,E]=useState('');useEffect(()=>{let live=true;set(null);E('');api(p).then(x=>live&&set(x)).catch(e=>live&&E(e.message));return()=>{live=false}},[p]);return[data,error]}
-function Cards({items=[]}){return <div className="plants">{items.map(p=><article key={p.code} className="plant"><img loading="lazy" src={media(p.image_key)} alt={p.name}/><div><small>{p.code}</small><h3>{p.name}</h3></div></article>)}</div>}
-function Gallery({items=[]}){const [n,N]=useState(0);const g=items[n%Math.max(1,items.length)];return <div className="gallery">{g?g.kind==='video'?<video key={g.id} src={media(g.file_key)} controls playsInline muted/>:<img src={media(g.file_key)} alt={g.caption||'Garden'}/>:<div className="placeholder">✳<span>Garden photography and drone footage</span></div>}{items.length>1&&<div className="gallerynav"><button onClick={()=>N((n+items.length-1)%items.length)}>←</button><span>{n%items.length+1} / {items.length}</span><button onClick={()=>N(n+1)}>→</button></div>}</div>}
-function Public(){const [site,err]=useLoad('/site'),[q,Q]=useState(''),[page,P]=useState(1);const route=location.pathname;const [plants,pe]=useLoad('/plants?'+(route==='/'?'featured=1&':'')+'page='+page+'&q='+encodeURIComponent(q));const s=site?.settings||{};return <><header><a className="brand" href="/">✳ <span>{s.title||'Herbal Garden'}</span></a><nav><a href="/">Home</a><a href="/plants">Plants</a><a href="/about">About Us</a></nav></header><main>{err&&<p role="alert">{err}</p>}{route==='/about'?<section className="section"><p className="eyebrow">OUR STORY</p><h1>Rooted in nature.</h1><p className="prose">{s.about}</p><Gallery items={site?.gallery}/></section>:route==='/plants'?<section className="section"><p className="eyebrow">THE COLLECTION</p><h1>Explore our plants.</h1><p>Discover the names and faces of our botanical collection.</p><input className="search" placeholder="Search plant name or ID" value={q} onChange={e=>{Q(e.target.value);P(1)}}/>{pe&&<p>{pe}</p>}<Cards items={plants?.items}/>{plants&&<div className="pager"><button disabled={page===1} onClick={()=>P(page-1)}>Previous</button><span>Page {page} of {Math.max(1,Math.ceil(plants.total/24))}</span><button disabled={page*24>=plants.total} onClick={()=>P(page+1)}>Next</button></div>}</section>:<><section className="hero"><div><p className="eyebrow">A LIVING HERITAGE</p><h1>Discover the wisdom of nature.</h1><p>{s.intro}</p><a className="btn light" href="/plants">Explore the collection →</a></div><Gallery items={site?.gallery}/></section><section className="section"><p className="eyebrow">BOTANICAL DISCOVERY</p><h2>Explore our featured plants</h2><Cards items={plants?.items}/><a className="btn" href="/plants">View all plants →</a></section></>}</main><footer>✳ {s.title||'Herbal Garden'} <span>Discover · Explore · Learn</span></footer></>}
-function QR(){const token=location.pathname.split('/')[2];const [p,e]=useLoad('/qr/'+encodeURIComponent(token));return <main className="qrpage"><a href="/" className="brand">✳ Herbal Garden</a>{e?<h2>{e}</h2>:!p?<p>Loading plant information…</p>:<article className="qrbox"><img src={media(p.image_key)} alt={p.name}/><div><p className="eyebrow">{p.code}</p><h1>{p.name}</h1><p>Complete plant information</p><a className="btn" href={'/api/qr/'+encodeURIComponent(token)+'/pdf'} target="_blank" rel="noreferrer">Read plant PDF ↗</a><p className="muted">For educational purposes.</p></div></article>}</main>}
-function Admin(){const [rows,R]=useState(null),[site,S]=useState(null),[err,E]=useState(''),[msg,M]=useState(''),[tab,T]=useState('plants'),[edit,D]=useState(null),[search,Q]=useState('');async function refresh(){try{R(await api('/admin/plants'));S(await api('/site'))}catch(e){E(e.message)}}useEffect(()=>{refresh()},[]);async function run(fn){E('');M('');try{await fn();M('Saved successfully');await refresh()}catch(e){E(e.message)}}const submit=(fn)=>e=>{e.preventDefault();const data=new FormData(e.currentTarget);run(()=>fn(data))};if(!rows)return <main className="login"><h1>Admin access</h1><form onSubmit={submit(d=>api('/login',json('POST',Object.fromEntries(d))))}><input name="username" placeholder="Username" required/><input name="password" type="password" placeholder="Password" required/><button>Sign in</button></form><p role="alert">{err}</p></main>;return <><header><a className="brand" href="/">✳ Garden Studio</a><button onClick={()=>run(async()=>{await api('/logout',{method:'POST'});location.reload()})}>Sign out</button></header><main className="admin"><aside>{['plants','import','site','gallery'].map(t=><button key={t} className={tab===t?'selected':''} onClick={()=>{T(t);D(null)}}>{t}</button>)}<a className="btn" href="/api/admin/export">Export QR ZIP</a></aside><section><p className="eyebrow">MANAGEMENT CONSOLE</p><h1>{tab==='plants'?'Plant collection':tab==='import'?'Bulk import':tab==='site'?'Website content':'Gallery media'}</h1>{err&&<p role="alert" className="error">{err}</p>}{msg&&<p role="status">{msg}</p>}{tab==='plants'&&<><p>{rows.length} records · {rows.filter(x=>x.active).length} published</p><form key={edit?.id||'new'} onSubmit={submit(async d=>{await api('/admin/plants'+(edit?'/'+edit.id:''),{method:edit?'PUT':'POST',body:d});D(null)})}><h2>{edit?'Edit '+edit.code:'Add plant'}</h2><label>Permanent ID<input name="code" defaultValue={edit?.code} readOnly={!!edit} required placeholder="MB001"/></label><label>Name<input name="name" defaultValue={edit?.name} required/></label><label>Image<input name="image" type="file" accept="image/jpeg,image/png,image/webp" required={!edit}/></label><label>PDF<input name="pdf" type="file" accept="application/pdf" required={!edit}/></label><label>Featured<select name="featured" defaultValue={String(!!edit?.featured)}><option value="false">No</option><option value="true">Yes</option></select></label>{edit&&<label>Published<select name="active" defaultValue={String(!!edit.active)}><option value="true">Yes</option><option value="false">Archive</option></select></label>}<button>Save plant</button>{edit&&<button type="button" onClick={()=>D(null)}>Cancel</button>}</form><input placeholder="Search records" value={search} onChange={e=>Q(e.target.value)}/><div className="tablewrap"><table><thead><tr><th>ID</th><th>Name</th><th>Status</th><th>Actions</th></tr></thead><tbody>{rows.filter(p=>(p.code+' '+p.name).toLowerCase().includes(search.toLowerCase())).map(p=><tr key={p.id}><td>{p.code}</td><td>{p.name}</td><td>{p.active?'Published':'Archived'}</td><td><button onClick={()=>{D(p);window.scrollTo(0,0)}}>Edit</button> <a href={'/api/admin/qr/'+p.id}>SVG</a> <a href={'/p/'+p.token} target="_blank" rel="noreferrer">Preview</a></td></tr>)}</tbody></table></div></>}{tab==='import'&&<form onSubmit={submit(async d=>{const report=await api('/admin/import',{method:'POST',body:d});const blob=new Blob([JSON.stringify(report,null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='import-report.json';a.click();URL.revokeObjectURL(a.href);})}><p>Upload source images and PDFs to the private staging directory using SFTP, then import a CSV with columns code,name,image,pdf. Existing IDs are skipped.</p><input type="file" name="csv" accept=".csv" required/><button>Import CSV</button></form>}{tab==='site'&&site&&<form onSubmit={submit(d=>api('/admin/site',json('PUT',Object.fromEntries(d))))}><label>Company name<input name="title" defaultValue={site.settings.title} required/></label><label>Homepage introduction<textarea name="intro" defaultValue={site.settings.intro}/></label><label>About company<textarea name="about" rows="8" defaultValue={site.settings.about}/></label><button>Save content</button></form>}{tab==='gallery'&&<><form onSubmit={submit(d=>api('/admin/gallery',{method:'POST',body:d}))}><label>Media type<select name="kind"><option value="image">Image</option><option value="video">Video (MP4)</option></select></label><input name="file" type="file" required/><input name="caption" placeholder="Caption"/><button>Upload</button></form>{site?.gallery.map(g=><div className="mediaitem" key={g.id}>{g.kind==='image'?<img src={media(g.file_key)} alt={g.caption}/>:<video src={media(g.file_key)} controls/>}<span>{g.caption}</span><button onClick={()=>run(()=>api('/admin/gallery/'+g.id,{method:'DELETE'}))}>Remove</button></div>)}</>}</section></main></>}
-createRoot(document.getElementById('root')).render(location.pathname.startsWith('/p/')?<QR/>:location.pathname.startsWith('/admin')?<Admin/>:<Public/>);
+import React, { useEffect, useState } from 'react';
+import { createRoot } from 'react-dom/client';
+import Admin from './admin.jsx';
+import { media, useLoad } from './api.js';
+import './style.css';
+
+const gardenName = 'Mahashakti Ayurved Botanical Garden';
+const navigation = [['/', 'Home'], ['/plants', 'Plants'], ['/about', 'About Us']];
+const gardenPhoto = '/brand/garden.webp';
+const gardenDirections = 'https://www.google.com/maps/search/?api=1&query=Ramnagar%20Budni%20Sehore%20466445';
+const facilities = [
+  { id: 'garden', src: gardenPhoto, caption: 'Botanical Garden, Ramnagar' },
+  { id: 'hospital', src: '/brand/hospital.webp', caption: 'Chikitsa Evam Panchkarma Kendra' },
+  { id: 'physio', src: '/brand/physio.webp', caption: 'Advanced Physiotherapy Centre' },
+  { id: 'entrance', src: '/brand/entrance.webp', caption: 'Mahashakti Ayurved entrance' },
+];
+const leadership = [
+  ['Vaidya Ganesh Ram Chouhan', 'Founder'],
+  ['Ashish Chouhan', 'Co-Founder'],
+  ['Dr. Manish Chouhan', 'Head of Ayurvedic Manufacturing and Formulation'],
+];
+
+export function Brand({ name = gardenName }) {
+  return (
+    <a className="brand" href="/">
+      <img src="/brand/garden-logo.webp" alt="" width="62" height="62" />
+      <span>{name}</span>
+    </a>
+  );
+}
+
+function PlantCards({ items }) {
+  return (
+    <div className="plants">
+      {items.map(plant => (
+        <article key={plant.code} className="plant">
+          <img loading="lazy" src={media(plant.image_key)} alt={plant.name} />
+          <div><small>{plant.code}</small><h3>{plant.name}</h3></div>
+        </article>
+      ))}
+    </div>
+  );
+}
+
+function Gallery({ items, label }) {
+  const [index, setIndex] = useState(0);
+  const current = index % items.length;
+  const slide = items[current];
+
+  return (
+    <section className="gallery" aria-label={label} aria-roledescription="carousel">
+      <figure>
+        {slide.kind === 'video' ? (
+          <video key={slide.id} src={media(slide.file_key)} aria-label={slide.caption || 'Garden video'} controls playsInline preload="metadata" />
+        ) : (
+          <img src={slide.src || media(slide.file_key)} alt={slide.caption || 'Garden photograph'} />
+        )}
+        {slide.caption && <figcaption>{slide.caption}</figcaption>}
+      </figure>
+      {items.length > 1 && (
+        <div className="gallerynav">
+          <button type="button" aria-label="Previous slide" onClick={() => setIndex((current + items.length - 1) % items.length)}>←</button>
+          <span aria-live="polite">{current + 1} / {items.length}</span>
+          <button type="button" aria-label="Next slide" onClick={() => setIndex((current + 1) % items.length)}>→</button>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function PlantCatalog() {
+  const [query, setQuery] = useState('');
+  const [page, setPage] = useState(1);
+  const [plants, error] = useLoad('/plants?' + new URLSearchParams({ page, q: query.trim() }));
+  const pageCount = Math.max(1, Math.ceil((plants?.total || 0) / 24));
+
+  return (
+    <section className="section catalog">
+      <h1>Explore the plants</h1>
+      <label className="catalog-search">
+        Search by plant name or ID
+        <input type="search" value={query} placeholder="For example, Tulsi or MB001" onChange={event => {
+          setQuery(event.target.value);
+          setPage(1);
+        }} />
+      </label>
+      {error ? <p role="alert" className="notice">{error.message}</p>
+        : !plants ? <p role="status">Loading plants…</p>
+        : (
+          <>
+            <p className="resultcount" role="status">{plants.total} {plants.total === 1 ? 'plant' : 'plants'} found</p>
+            {plants.items.length > 0 ? <PlantCards items={plants.items} /> : (
+              <div className="empty"><h3>{query.trim() ? 'No matching plants' : 'No plants have been published yet'}</h3></div>
+            )}
+            {pageCount > 1 && (
+              <div className="pager" aria-label="Plant catalog pagination">
+                <button disabled={page === 1} onClick={() => setPage(page - 1)}>Previous</button>
+                <span>Page {page} of {pageCount}</span>
+                <button disabled={page >= pageCount} onClick={() => setPage(page + 1)}>Next</button>
+              </div>
+            )}
+          </>
+        )}
+    </section>
+  );
+}
+
+function Home({ introduction, gallery }) {
+  const [featured, error] = useLoad('/plants?featured=1');
+  return (
+    <>
+      <section className="hero premium-hero">
+        <div className="hero-copy">
+          <h1>Discover the garden’s <em>medicinal plants.</em></h1>
+          <p>{introduction || 'Explore our collection of herbal and medicinal plants. When you visit, scan a plant’s label to read its guide.'}</p>
+          <div className="hero-actions">
+            <a className="btn light" href="/plants">Explore the collection →</a>
+            <a className="textlink" href="/about">About the garden</a>
+          </div>
+        </div>
+        <div className="hero-visual">
+          <Gallery key={gallery[0].id} items={gallery} label="Mahashakti gallery" />
+        </div>
+      </section>
+      <section className="section">
+        <div className="section-head">
+          <h2>Featured plants</h2>
+          <a className="btn outline" href="/plants">View all plants →</a>
+        </div>
+        {error ? <p role="alert" className="notice">{error.message}</p>
+          : !featured ? <p role="status">Loading featured plants…</p>
+          : featured.items.length ? <PlantCards items={featured.items} />
+          : <p>No plants are featured yet.</p>}
+      </section>
+      <section className="story-band">
+        <img loading="lazy" src={gardenPhoto} alt="Mahashakti Ayurved Botanical Garden sign in Ramnagar" />
+        <div>
+          <h2>Visit the garden in Ramnagar</h2>
+          <p>Find us in Budni tehsil, Sehore district. Use the QR code beside each labelled plant to open its guide on your phone.</p>
+          <a className="btn light" href={gardenDirections}>Get directions ↗</a>
+        </div>
+      </section>
+    </>
+  );
+}
+
+function About({ about, gallery }) {
+  return (
+    <>
+      <section className="about-hero">
+        <div>
+          <h1>About the <em>botanical garden</em></h1>
+          <p className="prose">{about}</p>
+          <a className="btn" href="/plants">Browse the plant collection →</a>
+        </div>
+        <img src={gardenPhoto} alt="Mahashakti Ayurved Botanical Garden sign in Ramnagar" />
+      </section>
+      <section className="section about-details">
+        <div>
+          <h2>Mahashakti Ayurved since 1990</h2>
+          <p>Vaidya Ganesh Ram Chouhan founded Mahashakti Ayurved in Narmadapuram in 1990. Today the family’s work includes its Ayurvedic manufacturing unit, consultation and Panchakarma centre, physiotherapy centre, medicine store and botanical garden.</p>
+        </div>
+        <div>
+          <h2>Garden location</h2>
+          <address>Village Ramnagar, Budni tehsil<br />Sehore district, Madhya Pradesh 466445</address>
+          <a className="btn outline" href={gardenDirections}>Open in Google Maps ↗</a>
+        </div>
+      </section>
+      <section className="section">
+        <h2>Mahashakti facilities</h2>
+        <div className="facility-grid">
+          {facilities.map(facility => (
+            <article className="facility" key={facility.id}>
+              <img loading="lazy" src={facility.src} alt="" />
+              <h3>{facility.caption}</h3>
+            </article>
+          ))}
+        </div>
+      </section>
+      <section className="section">
+        <h2>Mahashakti leadership</h2>
+        <div className="about-leadership">
+          {leadership.map(([name, role]) => <article key={name}><h3>{name}</h3><p>{role}</p></article>)}
+        </div>
+      </section>
+      {gallery.length > 0 && <section className="section"><h2>Garden gallery</h2><Gallery items={gallery} label="Garden gallery" /></section>}
+    </>
+  );
+}
+
+function Public({ route }) {
+  const [site] = useLoad('/site');
+  const settings = site?.settings;
+  const name = settings?.title && settings.title !== 'Herbal Garden' ? settings.title : gardenName;
+  const introduction = settings?.intro !== 'Discover our living collection of herbal and medicinal plants.' ? settings?.intro : '';
+  const about = settings?.about && settings.about !== 'Our company information will be updated soon.'
+    ? settings.about
+    : 'The Mahashakti Ayurved Botanical Garden in Ramnagar is home to more than 3,000 rare plant species, according to Mahashakti’s records. Browse the online collection or scan a plant’s QR label during your visit to read its guide.';
+  const links = navigation.map(([href, label]) => (
+    <a key={href} href={href} aria-current={route === href ? 'page' : undefined}>{label}</a>
+  ));
+
+  useEffect(() => {
+    const label = navigation.find(([href]) => href === route)?.[1];
+    document.title = label && route !== '/' ? label + ' | ' + name : name;
+  }, [name, route]);
+
+  return (
+    <div className="public-shell">
+      <header className="public-header"><Brand name={name} /><nav aria-label="Main navigation">{links}</nav></header>
+      <main>
+        {route === '/about' ? <About about={about} gallery={site?.gallery || []} />
+          : route === '/plants' ? <PlantCatalog />
+          : <Home introduction={introduction} gallery={site?.gallery?.length ? site.gallery : facilities} />}
+      </main>
+      <footer className="public-footer"><strong>{name}</strong><nav aria-label="Footer navigation">{links}</nav></footer>
+    </div>
+  );
+}
+
+function PlantGuide({ token }) {
+  const endpoint = '/qr/' + encodeURIComponent(token);
+  const [plant, error] = useLoad(endpoint);
+
+  useEffect(() => {
+    if (plant) document.title = plant.name + ' | ' + gardenName;
+  }, [plant]);
+
+  return (
+    <main className="qrpage">
+      <Brand />
+      {error ? (
+        <section className="qrbox qr-message" role="alert">
+          <h1>{error.status === 404 ? 'Plant guide unavailable' : 'Could not load the plant guide'}</h1>
+          <p>{error.status === 404 ? 'Check the QR label and try scanning it again.' : 'Check your connection and reload this page.'}</p>
+          {error.status !== 404 && <button onClick={() => location.reload()}>Try again</button>}
+        </section>
+      ) : !plant ? <p role="status">Loading plant guide…</p> : (
+        <article className="qrbox">
+          <img src={media(plant.image_key)} alt={plant.name} />
+          <div>
+            <p className="eyebrow">Plant {plant.code}</p>
+            <h1>{plant.name}</h1>
+            <a className="btn" href={'/api' + endpoint + '/pdf'} target="_blank" rel="noreferrer">Open plant guide (PDF) ↗</a>
+          </div>
+        </article>
+      )}
+    </main>
+  );
+}
+
+const route = location.pathname.replace(/\/+$/, '') || '/';
+const root = createRoot(document.getElementById('root'));
+if (route === '/admin' || route.startsWith('/admin/')) {
+  root.render(<Admin brand={<Brand />} />);
+} else if (route === '/p' || route.startsWith('/p/')) {
+  const parts = route.split('/');
+  root.render(<PlantGuide token={parts.length === 3 ? parts[2] : 'invalid'} />);
+} else {
+  root.render(<Public route={route} />);
+}
