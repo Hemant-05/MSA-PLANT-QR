@@ -1,1 +1,2 @@
 import {db} from './db.js';import bcrypt from 'bcryptjs';const {ADMIN_USER,ADMIN_PASSWORD}=process.env;if(!ADMIN_USER||!ADMIN_PASSWORD||ADMIN_PASSWORD.length<12)throw Error('Set ADMIN_USER and ADMIN_PASSWORD (12+ characters) in environment');await db.execute('INSERT INTO admins(username,password_hash) VALUES (?,?) ON DUPLICATE KEY UPDATE password_hash=VALUES(password_hash)',[ADMIN_USER,await bcrypt.hash(ADMIN_PASSWORD,12)]);await db.end();
+ 
