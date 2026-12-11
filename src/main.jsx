@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import Admin from './admin.jsx';
 import { media, useLoad } from './api.js';
@@ -28,6 +28,58 @@ export function Brand({ name = gardenName }) {
   );
 }
 
+function NavigationDrawer({ name, route }) {
+  const drawer = useRef(null);
+  const trigger = useRef(null);
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    const breakpoint = window.matchMedia('(max-width: 800px)');
+    const closeOnDesktop = event => {
+      if (!event.matches) drawer.current?.close();
+    };
+    breakpoint.addEventListener('change', closeOnDesktop);
+    return () => breakpoint.removeEventListener('change', closeOnDesktop);
+  }, []);
+
+  function openDrawer() {
+    drawer.current?.showModal();
+    setOpen(true);
+  }
+
+  function handleClose() {
+    setOpen(false);
+    trigger.current?.focus();
+  }
+
+  return (
+    <>
+      <button ref={trigger} type="button" className="menu-toggle" aria-label="Open navigation menu"
+        aria-expanded={open} aria-controls="mobile-navigation" onClick={openDrawer}>
+        <span className="menu-icon" aria-hidden="true"><span /><span /><span /></span>
+      </button>
+      <dialog ref={drawer} id="mobile-navigation" className="mobile-drawer" aria-labelledby="drawer-title"
+        onClose={handleClose} onClick={event => {
+          if (event.target === event.currentTarget) drawer.current?.close();
+        }}>
+        <div className="drawer-content">
+          <div className="drawer-heading">
+            <h2 id="drawer-title">Menu</h2>
+            <button type="button" className="drawer-close" aria-label="Close navigation menu" onClick={() => drawer.current?.close()}>×</button>
+          </div>
+          <Brand name={name} />
+          <nav aria-label="Mobile navigation">
+            {navigation.map(([href, label]) => (
+              <a key={href} href={href} aria-current={route === href ? 'page' : undefined}
+                onClick={() => drawer.current?.close()}>{label}<span aria-hidden="true">›</span></a>
+            ))}
+          </nav>
+        </div>
+      </dialog>
+    </>
+  );
+}
+
 function PlantCards({ items }) {
   return (
     <div className="plants">
@@ -41,8 +93,8 @@ function PlantCards({ items }) {
   );
 }
 
-function Gallery({ items, label }) {
-  const [index, setIndex] = useState(0);
+function Gallery({ items, label, initialIndex = 0 }) {
+  const [index, setIndex] = useState(initialIndex);
   const current = index % items.length;
   const slide = items[current];
 
@@ -50,7 +102,7 @@ function Gallery({ items, label }) {
     <section className="gallery" aria-label={label} aria-roledescription="carousel">
       <figure key={slide.id || slide.file_key}>
         {slide.kind === 'video' ? (
-          <video key={slide.id} src={media(slide.file_key)} aria-label={slide.caption || 'Garden video'} controls playsInline preload="metadata" />
+          <video key={slide.id} src={media(slide.file_key)} aria-label={slide.caption || 'Garden video'} autoPlay muted loop playsInline controls preload="metadata" />
         ) : (
           <img src={slide.src || media(slide.file_key)} alt={slide.caption || 'Garden photograph'} decoding="async" />
         )}
@@ -117,6 +169,7 @@ function PlantCatalog() {
 
 function Home({ introduction, gallery }) {
   const [featured, error] = useLoad('/plants?featured=1');
+  const initialSlide = Math.max(0, gallery.findIndex(item => item.kind === 'video'));
   return (
     <>
       <section className="hero premium-hero">
@@ -129,7 +182,7 @@ function Home({ introduction, gallery }) {
           </div>
         </div>
         <div className="hero-visual">
-          <Gallery key={gallery[0].id} items={gallery} label="Mahashakti gallery" />
+          <Gallery key={gallery[0].id} items={gallery} label="Mahashakti gallery" initialIndex={initialSlide} />
         </div>
       </section>
       <section className="section featured-section">
@@ -214,7 +267,11 @@ function Public({ route }) {
 
   return (
     <div className="public-shell">
-      <header className="public-header"><Brand name={name} /><nav aria-label="Main navigation">{links}</nav></header>
+      <header className="public-header">
+        <Brand name={name} />
+        <nav className="desktop-navigation" aria-label="Main navigation">{links}</nav>
+        <NavigationDrawer name={name} route={route} />
+      </header>
       <main>
         {route === '/about' ? <About about={about} gallery={site?.gallery || []} />
           : route === '/plants' ? <PlantCatalog />
@@ -235,7 +292,7 @@ function PlantGuide({ token }) {
 
   return (
     <main className="qrpage">
-      <Brand />
+      <header className="guide-header"><Brand /><NavigationDrawer name={gardenName} /></header>
       {error ? (
         <section className="qrbox qr-message" role="alert">
           <h1>{error.status === 404 ? 'Plant guide unavailable' : 'Could not load the plant guide'}</h1>

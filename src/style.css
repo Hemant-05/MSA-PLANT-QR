@@ -140,12 +140,12 @@ button:disabled {
 }
 
 .public-header .brand { max-width: 390px; }
-.public-header nav, .public-footer nav {
+.desktop-navigation, .public-footer nav {
   display: flex;
   align-items: center;
   gap: clamp(.4rem, 2vw, 1.6rem);
 }
-.public-header nav a {
+.desktop-navigation a {
   position: relative;
   white-space: nowrap;
   font-size: .93rem;
@@ -154,9 +154,9 @@ button:disabled {
   border-radius: 100px;
   transition: background-color .2s, color .2s;
 }
-.public-header nav a:hover { background: var(--sage); }
-.public-header nav a[aria-current="page"] { background: #e0ead9; color: #204b33; }
-.public-header nav a[aria-current="page"]::after {
+.desktop-navigation a:hover { background: var(--sage); }
+.desktop-navigation a[aria-current="page"] { background: #e0ead9; color: #204b33; }
+.desktop-navigation a[aria-current="page"]::after {
   content: "";
   position: absolute;
   width: 16px;
@@ -166,6 +166,92 @@ button:disabled {
   left: calc(50% - 8px);
   bottom: 4px;
 }
+
+.menu-toggle { display: none; }
+
+.mobile-drawer {
+  position: fixed;
+  inset: 0 0 0 auto;
+  width: min(88vw, 340px);
+  max-width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  max-height: 100%;
+  margin: 0 0 0 auto;
+  padding: 0;
+  border: 0;
+  background: #f9faf4;
+  color: var(--ink);
+  box-shadow: -14px 0 50px #102f2440;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.mobile-drawer::backdrop { background: #102f2470; }
+.mobile-drawer[open] { animation: drawer-enter .3s var(--ease) both; }
+body:has(.mobile-drawer[open]) { overflow: hidden; }
+
+@keyframes drawer-enter {
+  from { transform: translateX(100%); }
+  to { transform: translateX(0); }
+}
+
+.drawer-content {
+  min-height: 100%;
+  padding: 1.25rem;
+}
+
+.drawer-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 1.75rem;
+}
+
+.drawer-heading h2 {
+  font-size: 1.7rem;
+  margin: 0;
+}
+
+.drawer-close {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--sage);
+  color: var(--forest);
+  font-size: 1.65rem;
+  font-weight: 400;
+}
+
+.drawer-content > .brand {
+  padding-bottom: 1.5rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.drawer-content nav {
+  display: grid;
+  gap: .5rem;
+  margin-top: 1.5rem;
+}
+
+.drawer-content nav a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 52px;
+  padding: .8rem 1rem;
+  border-radius: 12px;
+  font-weight: 650;
+}
+
+.drawer-content nav a[aria-current="page"],
+.drawer-content nav a:hover {
+  background: var(--sage);
+  color: var(--forest);
+}
+
+.drawer-content nav a span { font-size: 1.4rem; color: var(--green); }
 
 .premium-hero {
   position: relative;
@@ -527,6 +613,12 @@ input:focus, textarea:focus, select:focus {
   margin: auto;
   padding: clamp(1.1rem, 4vw, 3rem) clamp(1rem, 4vw, 2rem);
 }
+.guide-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+}
 .qrbox {
   margin-top: 2rem;
   background: white;
@@ -538,8 +630,10 @@ input:focus, textarea:focus, select:focus {
 .qrbox img {
   display: block;
   width: 100%;
+  aspect-ratio: 4 / 3;
   max-height: 460px;
-  object-fit: contain;
+  object-fit: cover;
+  object-position: center;
   background: var(--sage);
 }
 .qrbox > div, .qr-message { padding: clamp(1.2rem, 5vw, 2.4rem); }
@@ -731,10 +825,24 @@ td button { min-height: 34px; padding: .4rem .7rem; font-size: .82rem; }
   .hero-copy h1 { font-size: clamp(2.65rem, 8vw, 4.6rem); }
   .gallery img, .gallery video { height: clamp(230px, 52vw, 440px); }
   .about-hero > img { aspect-ratio: 16 / 10; }
-  .public-header { flex-wrap: wrap; gap: .65rem; }
-  .public-header .brand { max-width: none; }
-  .public-header nav { width: 100%; justify-content: center; }
-  .public-header nav a { padding: .6rem .9rem; }
+  .public-header { gap: .75rem; }
+  .public-header .brand { max-width: none; flex: 1; }
+  .public-header .brand span, .guide-header .brand span { overflow-wrap: anywhere; }
+  .desktop-navigation, .public-footer nav { display: none; }
+  .menu-toggle {
+    display: inline-flex;
+    flex: 0 0 44px;
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    padding: 0;
+    background: var(--sage);
+    color: var(--forest);
+    border-color: var(--line);
+  }
+  .menu-toggle:hover, .drawer-close:hover { background: #dae6d5; color: var(--forest); }
+  .menu-icon { display: grid; gap: 4px; width: 20px; }
+  .menu-icon span { display: block; height: 2px; background: currentColor; border-radius: 2px; }
   .plants { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .public-footer { flex-direction: column; align-items: flex-start; }
   .admin { grid-template-columns: minmax(0, 1fr); padding-block: 1.2rem; }
@@ -743,14 +851,34 @@ td button { min-height: 34px; padding: .4rem .7rem; font-size: .82rem; }
 }
 
 @media (max-width: 520px) {
-  .public-header { position: static; }
-  .brand img { width: 46px; height: 46px; }
+  :root { --gutter: 16px; }
+  .public-header { position: static; padding-block: .7rem; }
+  .public-header .brand, .guide-header .brand { font-size: .85rem; gap: .55rem; }
+  .brand img { width: 43px; height: 43px; }
+  .premium-hero { padding: 1.9rem var(--gutter) 2rem; gap: 1.4rem; }
+  .hero-copy h1 { font-size: clamp(2rem, 8.5vw, 3rem); margin-bottom: .75rem; }
+  .hero-copy > p { font-size: .95rem; line-height: 1.6; margin-bottom: 0; }
+  .hero-actions { margin-top: 1.15rem; gap: .65rem; }
+  .hero-actions .textlink { display: none; }
+  .hero-visual .gallery { border-radius: 16px; }
+  .gallery img, .gallery video { width: 100%; height: auto; aspect-ratio: 16 / 9; }
+  .gallery figcaption { font-size: .85rem; padding: .7rem 1rem; min-height: 0; }
+  .section { padding-block: 2.25rem; }
   .section-head { align-items: start; flex-direction: column; }
   .section-head .btn { margin-top: .3rem; }
   .plant { border-radius: 15px; }
   .plant > div:not(.plant-photo) { padding: .75rem .8rem 1rem; }
   .plant h3 { font-size: .98rem; }
+  .plant small { max-width: 100%; overflow-wrap: anywhere; }
   .facility-grid, .about-leadership, .form-grid { grid-template-columns: minmax(0, 1fr); }
+  .about-hero { padding-block: 2rem; gap: 1.25rem; }
+  .about-hero h1, .catalog h1 { font-size: clamp(2rem, 8vw, 3rem); }
+  .qrpage { padding: 1rem var(--gutter) 1.5rem; }
+  .qrbox { margin-top: 1rem; border-radius: 17px; }
+  .qrbox img { max-height: 320px; }
+  .qrbox > div, .qr-message { padding: 1.1rem; }
+  .qrbox h1 { font-size: clamp(1.8rem, 7vw, 2.5rem); margin-bottom: .5rem; }
+  .qrbox .btn { margin-top: .6rem; }
   .pager { gap: .55rem; font-size: .8rem; }
   .pager button { padding: .65rem .75rem; }
   .admin-header { gap: .6rem; }
