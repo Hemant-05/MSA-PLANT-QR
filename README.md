@@ -23,6 +23,16 @@ Use **Website content** to update the homepage introduction and About text. Use 
 
 Build and deploy the updated app using the existing database, production `BASE_URL` and persistent `STORAGE_DIR`. This update requires no SQL migration. Keep the current database and uploaded files when deploying so every existing label resolves at the same address.
 
+### Restore missing uploads after a Hostinger redeployment
+
+Hostinger deploys each build in a different `hbuilds/versions/<id>/nodejs` directory. The old relative `STORAGE_DIR=./storage` therefore pointed at a different upload folder after each redeployment, even with the same database. The server now detects this deployment layout and uses `<domain directory>/herbal-garden-storage` by default. An absolute `STORAGE_DIR` outside the release directories is also supported.
+
+Before another deployment, use SSH or File Manager to preserve any surviving `storage/public` and `storage/private` files from the older release folders, because Hostinger can remove old deployments. Copy the original files with their generated filenames into the corresponding directories of the persistent storage root. Keep private PDFs outside the web document root. Preserve original staging or source files separately if needed.
+
+On startup the app logs its resolved upload directory and recovers generated public images/videos and private PDFs from any still-accessible legacy release folders. It also attempts recovery when an individual file is requested. Existing copies are kept, and recovery does not update database rows or QR tokens. If the releases and backups no longer contain an upload, edit the existing plant in Admin and upload its original photo or PDF again.
+
+Hostinger's LiteSpeed deployment layout defaults to one trusted proxy hop. Set `TRUST_PROXY=1` if its single reverse-proxy topology is confirmed, or use the appropriate verified hop count for other proxy arrangements. The normal direct local connection defaults to 0. Avoid trusting arbitrary forwarded header chains.
+
 ## Hostinger deployment
 Check whether your exact shared plan supports persistent Node.js web apps, environment variables, MySQL, and persistent writable storage outside the static document root. If it does not, this chosen backend cannot run on that plan. Do not print QR codes before confirming production deployment. Set BASE_URL to the final HTTPS subdomain, NODE_ENV=production, and STORAGE_DIR to a persistent private directory outside the web root. Build using npm run build and configure startup as server/index.js (or npm start), with the host-assigned PORT. Do not expose the project directory, .env, database backups or storage/private/staging through another web server. Only /media exposes public uploads. If behind a reverse proxy, configure trusted proxy settings to match the actual host before relying on per-IP rate limits. Check plan limits for upload size, request duration and storage persistence; use small import batches. No VPS is assumed. 
 

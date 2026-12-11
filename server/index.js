@@ -7,21 +7,26 @@ import QRCode from 'qrcode';
 import archiver from 'archiver';
 import { parse } from 'csv-parse/sync';
 import { randomBytes, createHash } from 'node:crypto';
-import { mkdirSync } from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { db } from './db.js';
+import { openStorage } from './storage.js';
 
 const app = express();
 const base = new URL(process.env.BASE_URL);
-const storage = path.resolve(process.env.STORAGE_DIR || 'storage');
-const publicFiles = path.join(storage, 'public');
-const privateFiles = path.join(storage, 'private');
-const staging = path.join(storage, 'staging');
-// Hostinger loads this entry point with require(), so startup must stay synchronous.
-for (const directory of [publicFiles, privateFiles, staging]) {
-  mkdirSync(directory, { recursive: true });
-} 
+const storage = openStorage();
+const { publicFiles, privateFiles, staging } = storage;
+console.info('[storage] Using upload directory:', storage.directory);
+
+// The Hostinger LiteSpeed worker is reached through its web server.
+// Other environments can explicitly configure the number of trusted proxy hops.
+const proxySetting = process.env.TRUST_PROXY?.trim();
+if (proxySetting && !/^\d+$/.test(proxySetting)) {
+  throw new Error('TRUST_PROXY must be a non-negative integer (0 for direct connections).');
+}
+const proxyHops = proxySetting ? Number(proxySetting) : (storage.hostinger ? 1 : 0);
+if (!Number.isSafeInteger(proxyHops)) throw new Error('Invalid TRUST_PROXY value.');
+app.set('trust proxy', proxyHops || false);
 
 const production = process.env.NODE_ENV === 'production';
 const cookieOptions = { httpOnly: true, secure: production, sameSite: 'strict', path: '/' };
@@ -50,7 +55,12 @@ app.use((req, res, next) => {
   next();
 });
 app.use(express.json({ limit: '1mb' }));
-app.use('/media', express.static(publicFiles, { index: false, dotfiles: 'deny', fallthrough: false }));
+app.use('/media', async (req, res, next) => {
+  if (req.method === 'GET' || req.method === 'HEAD') {
+    await storage.recoverFile('public', req.path.slice(1));
+  }
+  next();
+}, express.static(publicFiles, { index: false, dotfiles: 'deny', fallthrough: false }));
 
 async function auth(req, res, next) {
   res.set('Cache-Control', 'no-store');
@@ -115,7 +125,9 @@ app.get('/api/qr/:token/pdf', async (req, res, next) => {
   if (!/^[a-f0-9]{48}$/.test(req.params.token)) return fail(res, 'Plant not available', 404);
   const [plant] = await query('SELECT pdf_key FROM plants WHERE token=? AND active=1', [req.params.token]);
   if (!plant) return fail(res, 'Plant not available', 404);
-  res.type('pdf').sendFile(path.basename(plant.pdf_key), { root: privateFiles, cacheControl: false }, error => {
+  const key = path.basename(plant.pdf_key);
+  await storage.recoverFile('private', key);
+  res.type('pdf').sendFile(key, { root: privateFiles, cacheControl: false }, error => {
     if (!error) return;
     if (error.status === 404 && !res.headersSent) {
       res.removeHeader('Content-Type');
@@ -359,3 +371,7 @@ app.use((error, req, res, next) => {
 });
 
 app.listen(process.env.PORT || 3000);
+// Recovery runs after startup without top-level await, preserving require() compatibility.
+storage.recoverUploads().then(({ copied, failed }) => {
+  if (copied || failed) console.info(`[storage] Recovery complete: ${copied} uploads recovered, ${failed} failed.`);
+}).catch(error => console.error('[storage] Recovery failed:', error.code || error.message));
