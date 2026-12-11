@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import Admin from './admin.jsx';
 import { media, useLoad } from './api.js';
@@ -11,12 +11,35 @@ const facilities = [
   { id: 'garden', src: gardenPhoto, caption: 'Mahashakti Botanical Garden' },
   { id: 'hospital', src: '/brand/hospital.webp', caption: 'Chikitsa Evam Panchkarma Kendra' },
   { id: 'physio', src: '/brand/physio.webp', caption: 'Advanced Physiotherapy Centre' },
-  { id: 'entrance', src: '/brand/entrance.webp', caption: 'Mahashakti Ayurved entrance' },
+  { id: 'entrance', src: '/brand/entrance.webp', caption: 'Ayurvedic manufacturing unit' },
 ];
 const leadership = [
-  ['Vaidya Ganesh Ram Chouhan', 'Founder'],
-  ['Ashish Chouhan', 'Co-Founder'],
-  ['Dr. Manish Chouhan', 'Head of Ayurvedic Manufacturing and Formulation'],
+  {
+    name: 'Vaidya Ganesh Ram Chouhan', role: 'Founder', image: '/brand/founder.webp',
+    description: 'Established Mahashakti Ayurved in 1990 with the aim of making traditional Ayurvedic knowledge easier to understand and use in daily life.',
+  },
+  {
+    name: 'Ashish Chouhan', role: 'Co-Founder', image: '/brand/ashish-chouhan.webp',
+    description: 'Continues his father’s work across manufacturing, consultation, physiotherapy and the botanical garden, with an emphasis on clear guidance.',
+  },
+  {
+    name: 'Dr. Manish Chouhan', role: 'Head of Ayurvedic Manufacturing and Formulation', image: '/brand/dr-manish-chouhan.webp',
+    description: 'Leads the development and manufacturing of Ayurvedic formulations at Mahashakti Ayurved’s own production unit.',
+  },
+];
+const milestones = [
+  { year: '1990', title: 'Mahashakti Ayurved is established', description: 'Vaidya Ganesh Ram Chouhan begins his Ayurvedic practice, laying the foundation for the family enterprise.', image: leadership[0].image },
+  { year: '1990', title: 'The Ayurvedic care centre opens', description: 'The Chikitsa Evam Panchkarma Kendra begins offering consultations and Panchakarma services.', image: '/brand/hospital.webp' },
+  { year: '1990', title: 'The botanical garden takes root', description: 'Cultivation of medicinal plants begins. Today the collection includes more than 3,000 rare plant species, according to Mahashakti’s records.', image: gardenPhoto },
+  { year: '2025', title: 'Advanced Physiotherapy Centre', description: 'Physiotherapy becomes part of Mahashakti’s care services alongside its Ayurvedic practice.', image: '/brand/physio.webp' },
+  { year: 'Today', title: 'A growing family of services', description: 'The family continues its work through its manufacturing unit, two care centres, botanical garden and medicine store.', image: '/brand/entrance.webp' },
+];
+const doctors = [
+  'Dr. Mrityunjay Tiwari',
+  'Dr. Suryansh Mehra',
+  'Dr. Adarsh Jain',
+  'Dr. Khushi Jain',
+  'Dr. Hemant Singhal',
 ];
 
 export function Brand({ name = gardenName }) {
@@ -93,21 +116,43 @@ function PlantCards({ items }) {
   );
 }
 
+function GallerySlide({ slide, canAdvance, onAdvance }) {
+  const [imageLoaded, setImageLoaded] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    if (!canAdvance || (!imageLoaded && !failed)) return;
+    const timer = setTimeout(onAdvance, 3000);
+    return () => clearTimeout(timer);
+  }, [canAdvance, imageLoaded, failed, onAdvance]);
+
+  return (
+    <figure>
+      {failed ? <div className="gallery-unavailable">Media unavailable</div>
+        : slide.kind === 'video' ? (
+          <video src={media(slide.file_key)} aria-label={slide.caption || 'Garden video'}
+            autoPlay muted playsInline loop={!canAdvance} disablePictureInPicture preload="metadata"
+            onEnded={canAdvance ? onAdvance : undefined} onError={() => setFailed(true)} />
+        ) : (
+          <img src={slide.src || media(slide.file_key)} alt={slide.caption || 'Garden photograph'}
+            decoding="async" onLoad={() => setImageLoaded(true)} onError={() => setFailed(true)} />
+        )}
+      <figcaption>{slide.caption || 'Garden gallery'}</figcaption>
+    </figure>
+  );
+}
+
 function Gallery({ items, label, initialIndex = 0 }) {
   const [index, setIndex] = useState(initialIndex);
   const current = index % items.length;
   const slide = items[current];
+  const advance = useCallback(() => {
+    setIndex(previous => previous % items.length === current ? (current + 1) % items.length : previous);
+  }, [current, items.length]);
 
   return (
     <section className="gallery" aria-label={label} aria-roledescription="carousel">
-      <figure key={slide.id || slide.file_key}>
-        {slide.kind === 'video' ? (
-          <video key={slide.id} src={media(slide.file_key)} aria-label={slide.caption || 'Garden video'} autoPlay muted loop playsInline controls preload="metadata" />
-        ) : (
-          <img src={slide.src || media(slide.file_key)} alt={slide.caption || 'Garden photograph'} decoding="async" />
-        )}
-        <figcaption>{slide.caption || 'Garden gallery'}</figcaption>
-      </figure>
+      <GallerySlide key={slide.id || slide.file_key} slide={slide} canAdvance={items.length > 1} onAdvance={advance} />
       {items.length > 1 && (
         <div className="gallerynav">
           <button type="button" aria-label="Previous slide" onClick={() => setIndex((current + items.length - 1) % items.length)}>←</button>
@@ -138,6 +183,7 @@ function PlantCatalog() {
       <div className="catalog-heading">
         <h1>Explore the <em>plants.</em></h1>
         <p>Browse the collection by plant name or its permanent ID.</p>
+        <p className="catalog-note"><strong>Note:</strong> Get Full details and description by visiting the garden.</p>
       </div>
       <label className="catalog-search">
         Search by plant name or ID
@@ -209,24 +255,101 @@ function Home({ introduction, gallery }) {
   );
 }
 
+function Journey() {
+  const list = useRef(null);
+  const [active, setActive] = useState(0);
+
+  useEffect(() => {
+    if (!list.current || typeof IntersectionObserver === 'undefined') return;
+    const entries = Array.from(list.current.children);
+    const visible = new Set();
+    const observer = new IntersectionObserver(changes => {
+      for (const change of changes) {
+        if (change.isIntersecting) visible.add(change.target);
+        else visible.delete(change.target);
+      }
+      const target = window.innerHeight * .4;
+      const nearest = [...visible].sort((a, b) =>
+        Math.abs(a.getBoundingClientRect().top - target) - Math.abs(b.getBoundingClientRect().top - target),
+      )[0];
+      if (nearest) setActive(entries.indexOf(nearest));
+    }, { threshold: [0, .25, .5, .75, 1] });
+    entries.forEach(entry => observer.observe(entry));
+    return () => observer.disconnect();
+  }, []);
+
+  return (
+    <section className="journey-section" aria-labelledby="journey-title">
+      <div className="section journey-layout">
+        <div className="journey-intro">
+          <h2 id="journey-title">Our journey</h2>
+          <p>From a single Ayurvedic practice to a growing family of care, cultivation and manufacturing.</p>
+          <div className="journey-current" aria-hidden="true" key={active}>
+            <span>{milestones[active].year}</span>
+            <p>{milestones[active].title}</p>
+          </div>
+        </div>
+        <ol className="journey-list" ref={list}>
+          {milestones.map((milestone, index) => (
+            <li key={milestone.title} className="journey-item" data-active={index === active} data-passed={index < active}>
+              <article className="journey-card">
+                <img loading="lazy" src={milestone.image} alt="" />
+                <div>
+                  <span className="journey-date">{milestone.year}</span>
+                  <h3>{milestone.title}</h3>
+                  <p>{milestone.description}</p>
+                </div>
+              </article>
+            </li>
+          ))}
+        </ol>
+      </div>
+    </section>
+  );
+}
+
 function About({ about, gallery }) {
   return (
     <>
       <section className="about-hero">
         <div>
-          <h1>About the <em>botanical garden</em></h1>
+          <h1>Rooted in Ayurveda. <em>Growing with care.</em></h1>
           <p className="prose">{about}</p>
           <a className="btn" href="/plants">Browse the plant collection →</a>
         </div>
         <img src={gardenPhoto} alt="Mahashakti Ayurved Botanical Garden sign" />
       </section>
+      <div className="about-facts">
+        <div><strong>1990</strong><span>Year founded</span></div>
+        <div><strong>3,000+</strong><span>Rare plant species, per company records</span></div>
+        <div><strong>2 generations</strong><span>Family leadership</span></div>
+      </div>
       <section className="section about-details">
-        <div>
-          <h2>Mahashakti Ayurved since 1990</h2>
-          <p>Vaidya Ganesh Ram Chouhan founded Mahashakti Ayurved in 1990. Today the family's work includes its Ayurvedic manufacturing unit, consultation and Panchakarma centre, physiotherapy centre, medicine store and botanical garden.</p>
+        <div className="about-story">
+          <h2>A tradition of care, carried forward</h2>
+          <p>Vaidya Ganesh Ram Chouhan founded Mahashakti Ayurved in 1990 with a belief that people should understand the ingredients they use and feel comfortable asking questions about their care.</p>
+          <p>The family brings together Ayurvedic practitioners and formulation specialists, combining traditional knowledge with contemporary formulation practices. Ashish Chouhan now continues that work across its manufacturing, consultation, physiotherapy and botanical garden operations.</p>
+        </div>
+        <aside className="about-mission">
+          <h3>Our mission</h3>
+          <p>Make Ayurveda easier to understand and accessible through careful ingredient selection, quality-conscious formulation and clear guidance for the people we serve.</p>
+        </aside>
+      </section>
+      <Journey />
+      <section className="section about-team">
+        <div className="section-head">
+          <div><h2>The family behind Mahashakti</h2><p>Two generations contributing to the company’s practice and development.</p></div>
+        </div>
+        <div className="about-leadership">
+          {leadership.map(person => (
+            <article key={person.name}>
+              <img loading="lazy" src={person.image} alt={person.name} />
+              <div><h3>{person.name}</h3><p className="leadership-role">{person.role}</p><p>{person.description}</p></div>
+            </article>
+          ))}
         </div>
       </section>
-      <section className="section">
+      <section className="section about-facilities">
         <h2>Mahashakti facilities</h2>
         <div className="facility-grid">
           {facilities.map(facility => (
@@ -237,11 +360,11 @@ function About({ about, gallery }) {
           ))}
         </div>
       </section>
-      <section className="section">
-        <h2>Mahashakti leadership</h2>
-        <div className="about-leadership">
-          {leadership.map(([name, role]) => <article key={name}><h3>{name}</h3><p>{role}</p></article>)}
-        </div>
+      <section className="section care-team" aria-labelledby="care-team-title">
+        <h2 id="care-team-title">Ayurvedic care team</h2>
+        <ul>
+          {doctors.map(doctor => <li key={doctor}><strong>{doctor}</strong><span>BAMS</span></li>)}
+        </ul>
       </section>
       {gallery.length > 0 && <section className="section"><h2>Garden gallery</h2><Gallery items={gallery} label="Garden gallery" /></section>}
     </>
