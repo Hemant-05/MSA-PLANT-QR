@@ -7,9 +7,8 @@ import './style.css';
 const gardenName = 'Mahashakti Ayurved Botanical Garden';
 const navigation = [['/', 'Home'], ['/plants', 'Plants'], ['/about', 'About Us']];
 const gardenPhoto = '/brand/garden.webp';
-const gardenDirections = 'https://www.google.com/maps/search/?api=1&query=Ramnagar%20Budni%20Sehore%20466445';
 const facilities = [
-  { id: 'garden', src: gardenPhoto, caption: 'Botanical Garden, Ramnagar' },
+  { id: 'garden', src: gardenPhoto, caption: 'Mahashakti Botanical Garden' },
   { id: 'hospital', src: '/brand/hospital.webp', caption: 'Chikitsa Evam Panchkarma Kendra' },
   { id: 'physio', src: '/brand/physio.webp', caption: 'Advanced Physiotherapy Centre' },
   { id: 'entrance', src: '/brand/entrance.webp', caption: 'Mahashakti Ayurved entrance' },
@@ -34,7 +33,7 @@ function PlantCards({ items }) {
     <div className="plants">
       {items.map(plant => (
         <article key={plant.code} className="plant">
-          <img loading="lazy" src={media(plant.image_key)} alt={plant.name} />
+          <div className="plant-photo"><img loading="lazy" src={media(plant.image_key)} alt={plant.name} /></div>
           <div><small>{plant.code}</small><h3>{plant.name}</h3></div>
         </article>
       ))}
@@ -49,18 +48,26 @@ function Gallery({ items, label }) {
 
   return (
     <section className="gallery" aria-label={label} aria-roledescription="carousel">
-      <figure>
+      <figure key={slide.id || slide.file_key}>
         {slide.kind === 'video' ? (
           <video key={slide.id} src={media(slide.file_key)} aria-label={slide.caption || 'Garden video'} controls playsInline preload="metadata" />
         ) : (
-          <img src={slide.src || media(slide.file_key)} alt={slide.caption || 'Garden photograph'} />
+          <img src={slide.src || media(slide.file_key)} alt={slide.caption || 'Garden photograph'} decoding="async" />
         )}
-        {slide.caption && <figcaption>{slide.caption}</figcaption>}
+        <figcaption>{slide.caption || 'Garden gallery'}</figcaption>
       </figure>
       {items.length > 1 && (
         <div className="gallerynav">
           <button type="button" aria-label="Previous slide" onClick={() => setIndex((current + items.length - 1) % items.length)}>←</button>
-          <span aria-live="polite">{current + 1} / {items.length}</span>
+          <div className="gallery-position">
+            <span aria-live="polite">{current + 1} / {items.length}</span>
+            {items.length <= 8 && <div className="gallery-dots">
+              {items.map((item, slideIndex) => (
+                <button key={item.id || item.file_key} type="button" aria-label={'Show slide ' + (slideIndex + 1)}
+                  aria-current={slideIndex === current} onClick={() => setIndex(slideIndex)} />
+              ))}
+            </div>}
+          </div>
           <button type="button" aria-label="Next slide" onClick={() => setIndex((current + 1) % items.length)}>→</button>
         </div>
       )}
@@ -76,7 +83,10 @@ function PlantCatalog() {
 
   return (
     <section className="section catalog">
-      <h1>Explore the plants</h1>
+      <div className="catalog-heading">
+        <h1>Explore the <em>plants.</em></h1>
+        <p>Browse the collection by plant name or its permanent ID.</p>
+      </div>
       <label className="catalog-search">
         Search by plant name or ID
         <input type="search" value={query} placeholder="For example, Tulsi or MB001" onChange={event => {
@@ -85,7 +95,7 @@ function PlantCatalog() {
         }} />
       </label>
       {error ? <p role="alert" className="notice">{error.message}</p>
-        : !plants ? <p role="status">Loading plants…</p>
+        : !plants ? <p className="loading-state" role="status">Loading plants…</p>
         : (
           <>
             <p className="resultcount" role="status">{plants.total} {plants.total === 1 ? 'plant' : 'plants'} found</p>
@@ -122,23 +132,25 @@ function Home({ introduction, gallery }) {
           <Gallery key={gallery[0].id} items={gallery} label="Mahashakti gallery" />
         </div>
       </section>
-      <section className="section">
+      <section className="section featured-section">
         <div className="section-head">
-          <h2>Featured plants</h2>
+          <div><h2>Featured plants</h2><p>Meet the plants in our botanical collection.</p></div>
           <a className="btn outline" href="/plants">View all plants →</a>
         </div>
         {error ? <p role="alert" className="notice">{error.message}</p>
-          : !featured ? <p role="status">Loading featured plants…</p>
+          : !featured ? <p className="loading-state" role="status">Loading featured plants…</p>
           : featured.items.length ? <PlantCards items={featured.items} />
-          : <p>No plants are featured yet.</p>}
+          : <div className="empty"><h3>No plants are featured yet</h3><a className="btn outline" href="/plants">Browse all plants</a></div>}
       </section>
       <section className="story-band">
-        <img loading="lazy" src={gardenPhoto} alt="Mahashakti Ayurved Botanical Garden sign in Ramnagar" />
         <div>
-          <h2>Visit the garden in Ramnagar</h2>
-          <p>Find us in Budni tehsil, Sehore district. Use the QR code beside each labelled plant to open its guide on your phone.</p>
-          <a className="btn light" href={gardenDirections}>Get directions ↗</a>
+          <h2>Discover more with a scan.</h2>
+          <p>Each labelled plant has its own QR code and a digital plant guide.</p>
         </div>
+        <ol className="scan-steps">
+          <li><strong>Scan the plant label</strong><span>Open your phone camera and point it at the QR code.</span></li>
+          <li><strong>Read the plant guide</strong><span>Open the link and select the PDF guide.</span></li>
+        </ol>
       </section>
     </>
   );
@@ -153,17 +165,12 @@ function About({ about, gallery }) {
           <p className="prose">{about}</p>
           <a className="btn" href="/plants">Browse the plant collection →</a>
         </div>
-        <img src={gardenPhoto} alt="Mahashakti Ayurved Botanical Garden sign in Ramnagar" />
+        <img src={gardenPhoto} alt="Mahashakti Ayurved Botanical Garden sign" />
       </section>
       <section className="section about-details">
         <div>
           <h2>Mahashakti Ayurved since 1990</h2>
-          <p>Vaidya Ganesh Ram Chouhan founded Mahashakti Ayurved in Narmadapuram in 1990. Today the family’s work includes its Ayurvedic manufacturing unit, consultation and Panchakarma centre, physiotherapy centre, medicine store and botanical garden.</p>
-        </div>
-        <div>
-          <h2>Garden location</h2>
-          <address>Village Ramnagar, Budni tehsil<br />Sehore district, Madhya Pradesh 466445</address>
-          <a className="btn outline" href={gardenDirections}>Open in Google Maps ↗</a>
+          <p>Vaidya Ganesh Ram Chouhan founded Mahashakti Ayurved in 1990. Today the family's work includes its Ayurvedic manufacturing unit, consultation and Panchakarma centre, physiotherapy centre, medicine store and botanical garden.</p>
         </div>
       </section>
       <section className="section">
@@ -195,7 +202,7 @@ function Public({ route }) {
   const introduction = settings?.intro !== 'Discover our living collection of herbal and medicinal plants.' ? settings?.intro : '';
   const about = settings?.about && settings.about !== 'Our company information will be updated soon.'
     ? settings.about
-    : 'The Mahashakti Ayurved Botanical Garden in Ramnagar is home to more than 3,000 rare plant species, according to Mahashakti’s records. Browse the online collection or scan a plant’s QR label during your visit to read its guide.';
+    : 'The Mahashakti Ayurved Botanical Garden is home to more than 3,000 rare plant species, according to Mahashakti’s records. Browse the online collection or scan a plant’s QR label during your visit to read its guide.';
   const links = navigation.map(([href, label]) => (
     <a key={href} href={href} aria-current={route === href ? 'page' : undefined}>{label}</a>
   ));
@@ -213,7 +220,7 @@ function Public({ route }) {
           : route === '/plants' ? <PlantCatalog />
           : <Home introduction={introduction} gallery={site?.gallery?.length ? site.gallery : facilities} />}
       </main>
-      <footer className="public-footer"><strong>{name}</strong><nav aria-label="Footer navigation">{links}</nav></footer>
+      <footer className="public-footer"><Brand name={name} /><nav aria-label="Footer navigation">{links}</nav></footer>
     </div>
   );
 }
@@ -235,7 +242,7 @@ function PlantGuide({ token }) {
           <p>{error.status === 404 ? 'Check the QR label and try scanning it again.' : 'Check your connection and reload this page.'}</p>
           {error.status !== 404 && <button onClick={() => location.reload()}>Try again</button>}
         </section>
-      ) : !plant ? <p role="status">Loading plant guide…</p> : (
+      ) : !plant ? <p className="loading-state" role="status">Loading plant guide…</p> : (
         <article className="qrbox">
           <img src={media(plant.image_key)} alt={plant.name} />
           <div>
