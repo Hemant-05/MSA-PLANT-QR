@@ -371,6 +371,43 @@ function About({ about, gallery }) {
   );
 }
 
+function PublicFooter() {
+  return (
+    <footer className="public-footer">
+      <div className="footer-inner">
+        <div className="footer-columns">
+          <div className="footer-company">
+            <a href="/"><img src="/brand/mahashakti-ayurved.webp" alt="Mahashakti Ayurved" width="454" height="180" loading="lazy" /></a>
+            <p>Ayurvedic heritage from Narmadapuram since 1990. One family brings together manufacturing, consultation, physiotherapy and a botanical garden.</p>
+          </div>
+          <div className="footer-contact">
+            <h2>Get in touch</h2>
+            <address>
+              <a href="tel:+919179947980">+91 91799 47980</a>
+              <a href="mailto:mahashaktiayur300@gmail.com">mahashaktiayur300@gmail.com</a>
+            </address>
+            <div className="footer-social">
+              <a className="footer-instagram" href="https://www.instagram.com/mahashaktiayurved1/" aria-label="Mahashakti Ayurved on Instagram"><span aria-hidden="true" /></a>
+              <a className="footer-youtube" href="https://www.youtube.com/@mahashaktiayurved5090" aria-label="Mahashakti Ayurved on YouTube"><span aria-hidden="true" /></a>
+            </div>
+          </div>
+        </div>
+        <div className="footer-legal">
+          <p>© Mahashakti Ayurved Pvt. Ltd. · Mfg. Lic. No. 25/D/18/06 · Industrial Area, Narmadapuram, Madhya Pradesh 461001</p>
+          <p>Plant species counts come from company records. Plant guides are for general awareness. Consult a qualified practitioner for individual advice.</p>
+          <nav aria-label="Mahashakti online store policies">
+            <span>Online store policies</span>
+            <a href="https://www.mahashakti.shop/policies/privacy-policy">Privacy</a>
+            <a href="https://www.mahashakti.shop/policies/terms-of-service">Terms</a>
+            <a href="https://www.mahashakti.shop/policies/shipping-policy">Shipping</a>
+            <a href="https://www.mahashakti.shop/policies/refund-policy">Returns &amp; refunds</a>
+          </nav>
+        </div>
+      </div>
+    </footer>
+  );
+}
+
 function Public({ route }) {
   const [site] = useLoad('/site');
   const settings = site?.settings;
@@ -400,7 +437,7 @@ function Public({ route }) {
           : route === '/plants' ? <PlantCatalog />
           : <Home introduction={introduction} gallery={site?.gallery?.length ? site.gallery : facilities} />}
       </main>
-      <footer className="public-footer"><Brand name={name} /><nav aria-label="Footer navigation">{links}</nav></footer>
+      <PublicFooter />
     </div>
   );
 }

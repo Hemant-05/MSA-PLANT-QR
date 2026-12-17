@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { api, json, media } from './api.js';
+import { importPlants } from './bulk-import.js';
 
 const sections = {
   plants: 'Plant collection',
@@ -81,6 +82,7 @@ export default function Admin({ brand }) {
   const [status, setStatus] = useState('');
   const [tab, setTab] = useState('plants');
   const [editor, setEditor] = useState(null);
+  const [importProgress, setImportProgress] = useState('');
 
   async function refresh({ initial = false } = {}) {
     try {
@@ -206,13 +208,25 @@ export default function Admin({ brand }) {
             </>
           )}
           {tab === 'import' && (
-            <form onSubmit={submit(data => api('/admin/import', { method: 'POST', body: data }), {
+            <form onSubmit={submit(async data => {
+              setImportProgress('Reading the CSV and matching files…');
+              try {
+                return await importPlants(data, (processed, total) => setImportProgress(processed + ' of ' + total + ' rows checked. Uploading next batch…'));
+              } finally {
+                setImportProgress('');
+              }
+            }, {
               onSuccess: downloadImportReport,
               message: report => report.filter(row => row.status === 'imported').length + ' of ' + report.length + ' rows imported. See the downloaded report for details.',
             })}>
-              <p>Upload source images and PDFs to the private staging directory via SFTP. The CSV must have columns <code>code,name,image,pdf</code>. Existing plant IDs are skipped.</p>
-              <label>CSV file<input type="file" name="csv" accept=".csv,text/csv" required /></label>
-              <button disabled={busy}>{busy ? 'Importing…' : 'Import CSV'}</button>
+              <p>Select photos and PDFs whose filenames start with the plant ID. A filename like <code>MB015-Fiddle-leaf-Fig-Poster-2page.pdf</code> gives plant ID <strong>MB015</strong> and name <strong>Fiddle leaf Fig</strong>.</p>
+              <p>Use a CSV to supply custom plant names or match files with different names. Existing plant IDs are skipped.</p>
+              <a href={'data:text/csv;charset=utf-8,' + encodeURIComponent('code,name,image,pdf\r\nMB015,Fiddle-leaf fig,,\r\n')} download="plant-import-template.csv">Download sample CSV</a>
+              <label>CSV file (optional)<input type="file" name="csv" accept=".csv,text/csv" disabled={busy} /></label>
+              <label>Plant photos<input type="file" name="files" accept=".jpg,.jpeg,.png,.webp" multiple disabled={busy} required /></label>
+              <label>Plant guide PDFs<input type="file" name="files" accept=".pdf" multiple disabled={busy} required /></label>
+              {importProgress && <p role="status">{importProgress}</p>}
+              <button disabled={busy}>{busy ? 'Importing…' : 'Import plants'}</button>
             </form>
           )}
           {tab === 'site' && (site?.settings ? (

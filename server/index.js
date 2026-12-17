@@ -11,6 +11,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { db } from './db.js';
 import { openStorage } from './storage.js';
+import { matchImportFilename, rowsFromPdfFilenames } from '../shared/import-filenames.js';
 
 const app = express();
 const base = new URL(process.env.BASE_URL);
@@ -139,7 +140,13 @@ app.get('/api/qr/:token/pdf', async (req, res, next) => {
 
 const upload = multer({ dest: staging, limits: { fileSize: 100 * 1024 * 1024, files: 2 } });
 const plantUpload = upload.fields([{ name: 'image', maxCount: 1 }, { name: 'pdf', maxCount: 1 }]);
-const csvUpload = multer({ dest: staging, limits: { fileSize: 2 * 1024 * 1024, files: 1 } }).single('csv');
+const maxCsvSize = 2 * 1024 * 1024;
+const maxImportSize = 44 * 1024 * 1024;
+const importUpload = multer({
+  dest: staging,
+  defParamCharset: 'utf8',
+  limits: { fileSize: 20 * 1024 * 1024, files: 21, fields: 1, fieldSize: 32, parts: 22 },
+}).fields([{ name: 'csv', maxCount: 1 }, { name: 'files', maxCount: 20 }]);
 
 async function removeFiles(files) {
   await Promise.all(files.map(file => fs.unlink(file).catch(error => {
@@ -265,12 +272,18 @@ app.get('/api/admin/export', async (req, res, next) => {
 });
 
 async function stagedFile(filename) {
-  if (!filename || path.basename(filename) !== filename) throw invalid('Invalid staging filename.');
+  if (!filename || path.win32.basename(filename) !== filename || filename === '.' || filename === '..' || filename.includes(':')) {
+    throw invalid('Invalid staging filename.');
+  }
   const source = path.join(staging, filename);
   const entry = await fs.lstat(source).catch(error => {
     if (error.code !== 'ENOENT') throw error;
   });
   if (!entry?.isFile()) throw invalid('Missing staging file: ' + filename);
+  return copyImportFile(source);
+}
+
+async function copyImportFile(source) {
   const temp = path.join(staging, randomToken());
   try {
     await fs.copyFile(source, temp);
@@ -281,23 +294,60 @@ async function stagedFile(filename) {
   return { path: temp };
 }
 
-app.post('/api/admin/import', csvUpload, async (req, res) => {
-  if (!req.file) return fail(res, 'Upload a CSV file.');
+app.post('/api/admin/import', (req, res, next) => {
+  if (Number(req.headers['content-length']) > maxImportSize) return fail(res, 'Import request exceeds 44 MiB. Send fewer files in each batch.', 413);
+  next();
+}, importUpload, async (req, res) => {
   const report = await withUploads(req, async () => {
-    let rows;
-    try {
-      rows = parse(await fs.readFile(req.file.path), {
-        columns: headers => {
-          if (!['code', 'name', 'image', 'pdf'].every(column => headers.includes(column))) throw invalid('CSV columns must include code, name, image and pdf.');
-          return headers;
-        },
-        skip_empty_lines: true, bom: true, trim: true,
-      });
-    } catch (error) {
-      if (error.code?.startsWith('CSV_')) throw invalid('The CSV could not be read. Check its columns and formatting.');
-      throw error;
+    const csv = req.files?.csv?.[0];
+    const uploads = req.files?.files || [];
+    if (csv && csv.size > maxCsvSize) throw invalid('The CSV must be 2 MiB or smaller.');
+    if (uploads.reduce((total, file) => total + file.size, csv?.size ?? 0) > maxImportSize) {
+      throw Object.assign(new Error('Import request exceeds 44 MiB. Send fewer files in each batch.'), { status: 413 });
     }
-    if (!rows.length || rows.length > 2000) throw invalid('Include 1–2000 plant rows per CSV.');
+    // CSV-only requests retain the original staged-file workflow.
+    const direct = req.body?.source === 'upload' || uploads.length > 0;
+    const uploaded = new Map();
+    for (const file of uploads) {
+      if (uploaded.has(file.originalname)) throw invalid('Duplicate upload filename: ' + file.originalname);
+      uploaded.set(file.originalname, file.path);
+    }
+    const filenames = [...uploaded.keys()];
+    const fetchAsset = async (filename, code, kind) => {
+      if (!direct) return stagedFile(filename);
+      let matched;
+      try {
+        matched = matchImportFilename(filenames, code, kind, filename);
+      } catch (error) {
+        throw invalid(error.message);
+      }
+      return copyImportFile(uploaded.get(matched));
+    };
+    let rows;
+    let skipped = [];
+    if (csv) {
+      const requiredColumns = direct ? ['code', 'name'] : ['code', 'name', 'image', 'pdf'];
+      try {
+        rows = parse(await fs.readFile(csv.path), {
+          columns: headers => {
+            if (!requiredColumns.every(column => headers.includes(column))) {
+              throw invalid('Required CSV columns: ' + requiredColumns.join(', ') + '.');
+            }
+            return headers;
+          },
+          skip_empty_lines: true, bom: true, trim: true,
+        });
+      } catch (error) {
+        if (error.code?.startsWith('CSV_')) throw invalid('The CSV could not be read. Check its columns and formatting.');
+        throw error;
+      }
+    } else {
+      if (!direct) throw invalid('Upload a CSV file or select plant photos and PDFs.');
+      ({ rows, skipped } = rowsFromPdfFilenames(filenames));
+    }
+    const rowLimit = direct ? 10 : 2000;
+    const total = rows.length + skipped.length;
+    if (!total || total > rowLimit) throw invalid('Include 1-' + rowLimit + ' plants per import request.');
 
     const results = [];
     for (const row of rows) {
@@ -306,9 +356,9 @@ app.post('/api/admin/import', csvUpload, async (req, res) => {
         const [code, name] = plantFields(row);
         if ((await query('SELECT id FROM plants WHERE code=?', [code])).length) throw invalid('Duplicate code');
         await withUploads({ files }, async (keep, write) => {
-          files.image = await stagedFile(row.image);
+          files.image = await fetchAsset(row.image, code, 'image');
           const image = await keep(files.image, 'image');
-          files.pdf = await stagedFile(row.pdf);
+          files.pdf = await fetchAsset(row.pdf, code, 'pdf');
           const pdf = await keep(files.pdf, 'pdf');
           await write('INSERT INTO plants(code,name,token,image_key,pdf_key) VALUES(?,?,?,?,?)', [code, name, randomToken(), image, pdf]);
         });
@@ -318,7 +368,7 @@ app.post('/api/admin/import', csvUpload, async (req, res) => {
         results.push({ code: row.code, status: error.code === 'ER_DUP_ENTRY' ? 'Duplicate code' : error.status === 400 ? error.message : 'Could not import row' });
       }
     }
-    return results;
+    return results.concat(skipped);
   });
   res.json(report);
 });
@@ -365,7 +415,7 @@ app.use((error, req, res, next) => {
   }
   if (error.status === 400) return fail(res, error.type === 'entity.parse.failed' ? 'Invalid request body.' : error.message);
   if (error.status === 404) return fail(res, 'File not found', 404);
-  if (error.status === 413) return fail(res, 'Request is too large.', 413);
+  if (error.status === 413) return fail(res, error.type === 'entity.too.large' ? 'Request is too large.' : error.message, 413);
   console.error(error);
   return fail(res, 'The server could not complete the request. Try again.', 500);
 });
