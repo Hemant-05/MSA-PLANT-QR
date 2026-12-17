@@ -11,12 +11,14 @@ import path from 'node:path';
 import { db } from './db.js';
 import { openStorage } from './storage.js';
 import { serveImageVariant } from './image-variants.js';
+import { galleryVideo } from './gallery-video.js';
 import { qrLabelPdf, qrLabelSvg } from './qr-label.js';
 import { matchImportFilename, rowsFromPdfFilenames } from '../shared/import-filenames.js';
 
 const app = express();
 const base = new URL(process.env.BASE_URL);
 const storage = openStorage();
+const galleryAssets = galleryVideo(storage);
 const { publicFiles, privateFiles, staging } = storage;
 console.info('[storage] Using upload directory:', storage.directory);
 
@@ -57,6 +59,8 @@ app.use((req, res, next) => {
 });
 app.use(express.json({ limit: '1mb' }));
 app.get('/media/thumb/v1/:size/:key', serveImageVariant(storage));
+app.get('/media/gallery/v1/video/:key', galleryAssets.serveVideo);
+app.get('/media/gallery/v1/poster/:key', galleryAssets.servePoster);
 app.use('/media', async (req, res, next) => {
   if (req.method === 'GET' || req.method === 'HEAD') {
     await storage.recoverFile('public', req.path.slice(1));
@@ -400,6 +404,7 @@ app.post('/api/admin/gallery', upload.single('file'), async (req, res) => {
     const kind = req.body?.kind === 'video' ? 'video' : 'image';
     const key = await keep(req.file, kind);
     await write('INSERT INTO gallery(file_key,kind,caption) VALUES(?,?,?)', [key, kind, String(req.body?.caption || '').slice(0, 255)]);
+    if (kind === 'video') galleryAssets.enqueue(key);
   });
   res.json({ ok: true });
 });

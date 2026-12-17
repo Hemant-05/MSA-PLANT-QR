@@ -321,6 +321,7 @@ body:has(.mobile-drawer[open]) { overflow: hidden; }
   display: block;
   object-fit: cover;
 }
+.gallery-frame video { background: var(--sage) url('/brand/garden-preview.webp') center / cover no-repeat; }
 .gallery-frame .gallery-unavailable { display: grid; place-items: center; color: var(--muted); }
 .gallery figcaption {
   position: absolute;

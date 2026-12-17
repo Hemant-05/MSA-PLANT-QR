@@ -9,6 +9,8 @@ const featureWidths = [640, 1200];
 const gardenName = 'Mahashakti Ayurved Botanical Garden';
 const navigation = [['/', 'Home'], ['/plants', 'Plants'], ['/about', 'About Us']];
 const gardenPhoto = '/brand/garden.webp';
+const gardenPreview = '/brand/garden-preview.webp';
+const gardenImage = { src: gardenPreview, srcSet: `${gardenPreview} 640w, ${gardenPhoto} 1200w` };
 const facilities = [
   { id: 'garden', src: gardenPhoto, caption: 'Mahashakti Botanical Garden' },
   { id: 'hospital', src: '/brand/hospital.webp', caption: 'Chikitsa Evam Panchkarma Kendra' },
@@ -131,10 +133,19 @@ function PlantCards({ items, catalog = false }) {
   );
 }
 
-function GallerySlide({ slide, canAdvance, onAdvance, paused, priority }) {
+function galleryImage(slide) {
+  if (slide.src === gardenPhoto) return gardenImage;
+  return slide.src ? { src: slide.src } : imageSource(slide.file_key, featureWidths);
+}
+
+function GallerySlide({ slide, nextSlide, onAdvance, paused, priority }) {
   const [imageLoaded, setImageLoaded] = useState(false);
+  const [videoPlaying, setVideoPlaying] = useState(false);
   const [failed, setFailed] = useState(false);
   const video = useRef(null);
+  const sizes = priority ? '(max-width: 800px) 90vw, 48vw' : '(max-width: 800px) 90vw, 747px';
+  const canAdvance = Boolean(nextSlide);
+  const videoKey = /^[a-f0-9]{48}\.mp4$/.test(slide.file_key);
 
   useEffect(() => {
     if (paused || !canAdvance || (!imageLoaded && !failed)) return;
@@ -147,16 +158,35 @@ function GallerySlide({ slide, canAdvance, onAdvance, paused, priority }) {
     else video.current?.play()?.catch(() => {});
   }, [paused]);
 
+  useEffect(() => {
+    if (!(imageLoaded || videoPlaying) || paused || !nextSlide ||
+        navigator.connection?.saveData || navigator.connection?.effectiveType?.endsWith('2g')) return;
+    const preview = new Image();
+    preview.fetchPriority = 'low';
+    if (nextSlide.kind === 'video') {
+      if (/^[a-f0-9]{48}\.mp4$/.test(nextSlide.file_key)) {
+        preview.src = '/media/gallery/v1/poster/' + nextSlide.file_key;
+      }
+      return;
+    }
+    const { src, srcSet } = galleryImage(nextSlide);
+    preview.sizes = sizes;
+    if (srcSet) preview.srcset = srcSet;
+    preview.src = src;
+  }, [imageLoaded, videoPlaying, nextSlide, paused, sizes]);
+
   return (
     <figure>
       {failed ? <div className="gallery-unavailable">Media unavailable</div>
         : slide.kind === 'video' ? (
-          <video ref={video} src={media(slide.file_key)} aria-label={slide.caption || 'Garden video'}
+          <video ref={video} src={videoKey ? '/media/gallery/v1/video/' + slide.file_key : media(slide.file_key)}
+            poster={videoKey ? '/media/gallery/v1/poster/' + slide.file_key : gardenPreview}
+            aria-label={slide.caption || 'Garden video'}
             autoPlay={!paused} muted playsInline loop={!canAdvance} disablePictureInPicture preload="metadata"
-            onEnded={canAdvance ? onAdvance : undefined} onError={() => setFailed(true)} />
+            onPlaying={() => setVideoPlaying(true)} onEnded={canAdvance ? onAdvance : undefined}
+            onError={() => setFailed(true)} />
         ) : (
-          <img {...(slide.src ? { src: slide.src } : imageSource(slide.file_key, featureWidths))}
-            sizes={priority ? '(max-width: 800px) 90vw, 48vw' : '(max-width: 1000px) 90vw, 900px'}
+          <img {...galleryImage(slide)} sizes={sizes}
             fetchPriority={priority ? 'high' : 'auto'} alt={slide.caption || 'Garden photograph'}
             decoding="async" onLoad={() => setImageLoaded(true)} onError={() => setFailed(true)} />
         )}
@@ -171,6 +201,8 @@ function Gallery({ items, label, priority = false }) {
   const initialIndex = firstGallerySlide(items);
   const [index, setIndex] = useState(initialIndex);
   const [paused, setPaused] = useState(false);
+  const [started, setStarted] = useState(priority);
+  const frame = useRef(null);
   const swipeStart = useRef(null);
   const current = index % items.length;
   const slide = items[current];
@@ -180,6 +212,19 @@ function Gallery({ items, label, priority = false }) {
   const previous = () => setIndex((current + items.length - 1) % items.length);
   const multiple = items.length > 1;
 
+  useEffect(() => {
+    if (started || !frame.current) return;
+    if (typeof IntersectionObserver === 'undefined') {
+      setStarted(true);
+      return;
+    }
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) setStarted(true);
+    });
+    observer.observe(frame.current);
+    return () => observer.disconnect();
+  }, [started]);
+
   return (
     <section className="gallery" aria-label={label} aria-roledescription="carousel"
       tabIndex={multiple ? 0 : undefined} onKeyDown={event => {
@@ -188,7 +233,7 @@ function Gallery({ items, label, priority = false }) {
         if (event.key === 'ArrowLeft') previous();
         else advance();
       }}>
-      <div className="gallery-frame" onTouchStart={event => {
+      <div ref={frame} className="gallery-frame" onTouchStart={event => {
         const touch = event.changedTouches[0];
         swipeStart.current = [touch.clientX, touch.clientY];
       }} onTouchEnd={event => {
@@ -201,7 +246,13 @@ function Gallery({ items, label, priority = false }) {
         if (distance > 0) previous();
         else advance();
       }}>
-        <GallerySlide key={slide.id || slide.file_key} slide={slide} canAdvance={multiple} onAdvance={advance} paused={paused} priority={priority} />
+        {started ? (
+          <GallerySlide key={slide.id || slide.file_key} slide={slide}
+            nextSlide={multiple ? items[(current + 1) % items.length] : undefined}
+            onAdvance={advance} paused={paused} priority={priority} />
+        ) : (
+          <img src={gardenPreview} alt="" loading="lazy" decoding="async" />
+        )}
       </div>
       {(multiple || slide.kind === 'video') && (
         <div className="gallerynav">
@@ -359,7 +410,7 @@ function Journey() {
           {milestones.map((milestone, index) => (
             <li key={milestone.title} className="journey-item" data-active={index === active} data-passed={index < active}>
               <article className="journey-card">
-                <img loading="lazy" src={milestone.image} alt="" />
+                <img loading="lazy" decoding="async" src={milestone.image} alt="" />
                 <div>
                   <span className="journey-date">{milestone.year}</span>
                   <h3>{milestone.title}</h3>
@@ -383,7 +434,8 @@ function About({ about, gallery }) {
           <p className="prose">{about}</p>
           <a className="btn" href="#journey-title">Read our journey <span aria-hidden="true">↓</span></a>
         </div>
-        <img src={gardenPhoto} alt="Mahashakti Ayurved Botanical Garden sign" />
+        <img {...gardenImage} sizes="(max-width: 800px) 90vw, 48vw"
+          fetchPriority="high" decoding="async" alt="Mahashakti Ayurved Botanical Garden sign" />
       </section>
       <div className="about-facts">
         <div><strong>1990</strong><span>Year founded</span></div>
@@ -409,7 +461,7 @@ function About({ about, gallery }) {
         <div className="about-leadership">
           {leadership.map(person => (
             <article key={person.name}>
-              <img loading="lazy" src={person.image} alt={person.name} />
+              <img loading="lazy" decoding="async" src={person.image} alt={person.name} />
               <div><h3>{person.name}</h3><p className="leadership-role">{person.role}</p><p>{person.description}</p></div>
             </article>
           ))}
@@ -420,7 +472,7 @@ function About({ about, gallery }) {
         <div className="facility-grid">
           {facilities.map(facility => (
             <article className="facility" key={facility.id}>
-              <img loading="lazy" src={facility.src} alt="" />
+              <img loading="lazy" decoding="async" src={facility.src} alt="" />
               <h3>{facility.caption}</h3>
             </article>
           ))}
