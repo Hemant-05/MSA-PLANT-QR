@@ -66,10 +66,8 @@ function ScanIcon() {
   );
 }
 
-function NavigationDrawer({ name, route, onScanGuide }) {
+function NavigationDrawer({ name, route }) {
   const drawer = useRef(null);
-  const trigger = useRef(null);
-  const opensScanGuide = useRef(false);
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
@@ -86,23 +84,14 @@ function NavigationDrawer({ name, route, onScanGuide }) {
     setOpen(true);
   }
 
-  function handleClose() {
-    setOpen(false);
-    trigger.current?.focus();
-    if (opensScanGuide.current) {
-      opensScanGuide.current = false;
-      onScanGuide();
-    }
-  }
-
   return (
     <>
-      <button ref={trigger} type="button" className="menu-toggle" aria-label="Open navigation menu"
+      <button type="button" className="menu-toggle" aria-label="Open navigation menu"
         aria-expanded={open} aria-controls="mobile-navigation" onClick={openDrawer}>
         <span className="menu-icon" aria-hidden="true"><span /><span /><span /></span>
       </button>
       <dialog ref={drawer} id="mobile-navigation" className="mobile-drawer" aria-labelledby="drawer-title"
-        onClose={handleClose} onClick={event => {
+        onClose={() => setOpen(false)} onClick={event => {
           if (event.target === event.currentTarget) drawer.current?.close();
         }}>
         <div className="drawer-content">
@@ -117,33 +106,11 @@ function NavigationDrawer({ name, route, onScanGuide }) {
                 onClick={() => drawer.current?.close()}>{label}<span aria-hidden="true">›</span></a>
             ))}
           </nav>
-          {onScanGuide && <button type="button" className="drawer-scan" onClick={() => {
-            opensScanGuide.current = true;
-            drawer.current.close();
-          }}><ScanIcon /> Scan guide</button>}
+          {route && <a className="btn drawer-contact" href="#get-in-touch"
+            onClick={() => drawer.current?.close()}>Contact us</a>}
         </div>
       </dialog>
     </>
-  );
-}
-
-function ScanGuide({ dialog }) {
-  return (
-    <dialog ref={dialog} className="scan-dialog" aria-labelledby="scan-guide-title" onClick={event => {
-      if (event.target === event.currentTarget) dialog.current.close();
-    }}>
-      <div className="scan-dialog-content">
-        <div className="scan-dialog-heading">
-          <h2 id="scan-guide-title">Scan a plant label</h2>
-          <button className="drawer-close" type="button" aria-label="Close scan guide" onClick={() => dialog.current.close()}>×</button>
-        </div>
-        <ol>
-          <li>Open your phone’s camera and point it at a plant’s QR label in the garden.</li>
-          <li>Open the link on your phone, then tap the PDF button to read the plant guide.</li>
-        </ol>
-        <a className="btn" href="/plants">Browse the collection</a>
-      </div>
-    </dialog>
   );
 }
 
@@ -164,7 +131,7 @@ function PlantCards({ items, catalog = false }) {
   );
 }
 
-function GallerySlide({ slide, canAdvance, onAdvance, paused, hero }) {
+function GallerySlide({ slide, canAdvance, onAdvance, paused, priority }) {
   const [imageLoaded, setImageLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
   const video = useRef(null);
@@ -189,8 +156,8 @@ function GallerySlide({ slide, canAdvance, onAdvance, paused, hero }) {
             onEnded={canAdvance ? onAdvance : undefined} onError={() => setFailed(true)} />
         ) : (
           <img {...(slide.src ? { src: slide.src } : imageSource(slide.file_key, featureWidths))}
-            sizes={hero ? '(max-width: 800px) 90vw, 48vw' : '(max-width: 800px) 90vw, 760px'}
-            fetchPriority={hero ? 'high' : 'auto'} alt={slide.caption || 'Garden photograph'}
+            sizes={priority ? '(max-width: 800px) 90vw, 48vw' : '(max-width: 1000px) 90vw, 900px'}
+            fetchPriority={priority ? 'high' : 'auto'} alt={slide.caption || 'Garden photograph'}
             decoding="async" onLoad={() => setImageLoaded(true)} onError={() => setFailed(true)} />
         )}
       <figcaption>{slide.code && <span>{slide.code}</span>}{slide.caption || 'Garden gallery'}</figcaption>
@@ -198,7 +165,10 @@ function GallerySlide({ slide, canAdvance, onAdvance, paused, hero }) {
   );
 }
 
-function Gallery({ items, label, initialIndex = 0, hero = false }) {
+const firstGallerySlide = items => Math.max(0, items.findIndex(item => item.kind === 'video'));
+
+function Gallery({ items, label, priority = false }) {
+  const initialIndex = firstGallerySlide(items);
   const [index, setIndex] = useState(initialIndex);
   const [paused, setPaused] = useState(false);
   const swipeStart = useRef(null);
@@ -211,7 +181,7 @@ function Gallery({ items, label, initialIndex = 0, hero = false }) {
   const multiple = items.length > 1;
 
   return (
-    <section className={hero ? 'gallery hero-gallery' : 'gallery'} aria-label={label} aria-roledescription="carousel"
+    <section className="gallery" aria-label={label} aria-roledescription="carousel"
       tabIndex={multiple ? 0 : undefined} onKeyDown={event => {
         if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
         event.preventDefault();
@@ -231,7 +201,7 @@ function Gallery({ items, label, initialIndex = 0, hero = false }) {
         if (distance > 0) previous();
         else advance();
       }}>
-        <GallerySlide key={slide.id || slide.file_key} slide={slide} canAdvance={multiple} onAdvance={advance} paused={paused} hero={hero} />
+        <GallerySlide key={slide.id || slide.file_key} slide={slide} canAdvance={multiple} onAdvance={advance} paused={paused} priority={priority} />
       </div>
       {(multiple || slide.kind === 'video') && (
         <div className="gallerynav">
@@ -304,7 +274,7 @@ function Home({ introduction, gallery }) {
   }));
   const slides = [...gallery, ...specimens];
   if (!slides.length) slides.push(...facilities);
-  const initialSlide = Math.max(0, slides.findIndex(item => item.kind === 'video'));
+  const initialSlide = firstGallerySlide(slides);
   return (
     <>
       <section className="premium-hero" aria-labelledby="hero-title">
@@ -318,7 +288,7 @@ function Home({ introduction, gallery }) {
             </div>
           </div>
           <div className="hero-visual">
-            <Gallery key={slides[initialSlide].id} items={slides} label="Garden and featured plant gallery" initialIndex={initialSlide} hero />
+            <Gallery key={slides[initialSlide].id} items={slides} label="Garden and featured plant gallery" priority />
           </div>
         </div>
         <dl className="hero-facts">
@@ -462,7 +432,12 @@ function About({ about, gallery }) {
           {doctors.map(doctor => <li key={doctor}><strong>{doctor}</strong><span>BAMS</span></li>)}
         </ul>
       </section>
-      {gallery.length > 0 && <section className="section"><h2>Garden gallery</h2><Gallery items={gallery} label="Garden gallery" /></section>}
+      {gallery.length > 0 && (
+        <section className="section about-gallery">
+          <h2>Garden gallery</h2>
+          <Gallery items={gallery} label="Garden gallery" />
+        </section>
+      )}
     </>
   );
 }
@@ -477,7 +452,7 @@ function PublicFooter() {
             <p>Ayurvedic heritage from Narmadapuram since 1990. One family brings together manufacturing, consultation, physiotherapy and a botanical garden.</p>
           </div>
           <div className="footer-contact">
-            <h2>Get in touch</h2>
+            <h2 id="get-in-touch" tabIndex={-1}>Get in touch</h2>
             <address>
               <a href="tel:+919179947980">+91 91799 47980</a>
               <a href="mailto:mahashaktiayur300@gmail.com">mahashaktiayur300@gmail.com</a>
@@ -506,8 +481,6 @@ function PublicFooter() {
 
 function Public({ route }) {
   const [site] = useLoad('/site');
-  const scanDialog = useRef(null);
-  const openScanGuide = () => scanDialog.current?.showModal();
   const settings = site?.settings;
   const name = settings?.title && settings.title !== 'Herbal Garden' ? settings.title : gardenName;
   const introduction = settings?.intro !== 'Discover our living collection of herbal and medicinal plants.' ? settings?.intro : '';
@@ -529,8 +502,8 @@ function Public({ route }) {
         <div className="site-header-inner">
           <Brand name={name} />
           <nav className="desktop-navigation" aria-label="Main navigation">{links}</nav>
-          <button className="btn scan-trigger" type="button" onClick={openScanGuide}><ScanIcon /> Scan guide</button>
-          <NavigationDrawer name={name} route={route} onScanGuide={openScanGuide} />
+          <a className="btn contact-trigger" href="#get-in-touch">Contact us</a>
+          <NavigationDrawer name={name} route={route} />
         </div>
       </header>
       <main>
@@ -539,7 +512,6 @@ function Public({ route }) {
           : <Home introduction={introduction} gallery={site?.gallery || []} />}
       </main>
       <PublicFooter />
-      <ScanGuide dialog={scanDialog} />
     </div>
   );
 }
