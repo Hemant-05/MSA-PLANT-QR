@@ -11,6 +11,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { db } from './db.js';
 import { openStorage } from './storage.js';
+import { serveImageVariant } from './image-variants.js';
 import { matchImportFilename, rowsFromPdfFilenames } from '../shared/import-filenames.js';
 
 const app = express();
@@ -56,12 +57,20 @@ app.use((req, res, next) => {
   next();
 });
 app.use(express.json({ limit: '1mb' }));
+app.get('/media/thumb/v1/:size/:key', serveImageVariant(storage));
 app.use('/media', async (req, res, next) => {
   if (req.method === 'GET' || req.method === 'HEAD') {
     await storage.recoverFile('public', req.path.slice(1));
   }
   next();
-}, express.static(publicFiles, { index: false, dotfiles: 'deny', fallthrough: false }));
+}, express.static(publicFiles, {
+  index: false, dotfiles: 'deny', fallthrough: false,
+  setHeaders(res, filename) {
+    if (/^[a-f0-9]{48}\.(?:jpg|png|webp|mp4)$/.test(path.basename(filename))) {
+      res.set('Cache-Control', 'public, max-age=31536000, immutable');
+    }
+  },
+}));
 
 async function auth(req, res, next) {
   res.set('Cache-Control', 'no-store');
@@ -403,7 +412,8 @@ app.use('/p', (req, res, next) => {
   next();
 });
 app.use('/api', (req, res) => fail(res, 'Not found', 404));
-app.use(express.static(path.resolve('dist')));
+app.use('/assets', express.static(path.resolve('dist/assets'), { maxAge: '1y', immutable: true, fallthrough: false }));
+app.use(express.static(path.resolve('dist'), { maxAge: '1d', index: false }));
 app.get(/.*/, (req, res) => res.sendFile(path.resolve('dist/index.html')));
 
 app.use((error, req, res, next) => {

@@ -2,6 +2,15 @@ import { useEffect, useState } from 'react';
 
 export const media = key => '/media/' + encodeURIComponent(key);
 
+export function imageSource(key, widths) {
+  if (!/^[a-f0-9]{48}\.(?:jpg|png|webp)$/.test(key)) return { src: media(key) };
+  const variant = width => '/media/thumb/v1/' + width + '/' + key;
+  return {
+    src: variant(widths[0]),
+    srcSet: widths.map(width => variant(width) + ' ' + width + 'w').join(', '),
+  };
+}
+
 export async function api(endpoint, options) {
   const response = await fetch('/api' + endpoint, options);
   const data = await response.json().catch(() => null);

@@ -1,9 +1,11 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import Admin from './admin.jsx';
-import { media, useLoad } from './api.js';
+import { imageSource, media, useLoad } from './api.js';
 import './style.css';
 
+const Admin = lazy(() => import('./admin.jsx'));
+const cardWidths = [320, 640];
+const featureWidths = [640, 1200];
 const gardenName = 'Mahashakti Ayurved Botanical Garden';
 const navigation = [['/', 'Home'], ['/plants', 'Plants'], ['/about', 'About Us']];
 const gardenPhoto = '/brand/garden.webp';
@@ -46,14 +48,28 @@ export function Brand({ name = gardenName }) {
   return (
     <a className="brand" href="/">
       <img src="/brand/garden-logo.webp" alt="" width="62" height="62" />
-      <span>{name}</span>
+      {name === gardenName ? (
+        <span className="brand-type"><strong>Mahashakti Ayurved</strong><small>Botanical Garden</small></span>
+      ) : <span>{name}</span>}
     </a>
   );
 }
 
-function NavigationDrawer({ name, route }) {
+function ScanIcon() {
+  return (
+    <svg className="scan-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+      <rect x="3" y="3" width="7" height="7" rx="1" />
+      <rect x="14" y="3" width="7" height="7" rx="1" />
+      <rect x="3" y="14" width="7" height="7" rx="1" />
+      <path d="M14 14h3v3h-3zM21 14v3M14 21h3M20 21h1" />
+    </svg>
+  );
+}
+
+function NavigationDrawer({ name, route, onScanGuide }) {
   const drawer = useRef(null);
   const trigger = useRef(null);
+  const opensScanGuide = useRef(false);
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
@@ -73,6 +89,10 @@ function NavigationDrawer({ name, route }) {
   function handleClose() {
     setOpen(false);
     trigger.current?.focus();
+    if (opensScanGuide.current) {
+      opensScanGuide.current = false;
+      onScanGuide();
+    }
   }
 
   return (
@@ -97,18 +117,46 @@ function NavigationDrawer({ name, route }) {
                 onClick={() => drawer.current?.close()}>{label}<span aria-hidden="true">›</span></a>
             ))}
           </nav>
+          {onScanGuide && <button type="button" className="drawer-scan" onClick={() => {
+            opensScanGuide.current = true;
+            drawer.current.close();
+          }}><ScanIcon /> Scan guide</button>}
         </div>
       </dialog>
     </>
   );
 }
 
-function PlantCards({ items }) {
+function ScanGuide({ dialog }) {
+  return (
+    <dialog ref={dialog} className="scan-dialog" aria-labelledby="scan-guide-title" onClick={event => {
+      if (event.target === event.currentTarget) dialog.current.close();
+    }}>
+      <div className="scan-dialog-content">
+        <div className="scan-dialog-heading">
+          <h2 id="scan-guide-title">Scan a plant label</h2>
+          <button className="drawer-close" type="button" aria-label="Close scan guide" onClick={() => dialog.current.close()}>×</button>
+        </div>
+        <ol>
+          <li>Open your phone’s camera and point it at a plant’s QR label in the garden.</li>
+          <li>Open the link on your phone, then tap the PDF button to read the plant guide.</li>
+        </ol>
+        <a className="btn" href="/plants">Browse the collection</a>
+      </div>
+    </dialog>
+  );
+}
+
+function PlantCards({ items, catalog = false }) {
   return (
     <div className="plants">
-      {items.map(plant => (
+      {items.map((plant, index) => (
         <article key={plant.code} className="plant">
-          <div className="plant-photo"><img loading="lazy" src={media(plant.image_key)} alt={plant.name} /></div>
+          <div className="plant-photo">
+            <img {...imageSource(plant.image_key, cardWidths)}
+              sizes="(max-width: 800px) 45vw, 290px"
+              loading={catalog && index < 5 ? 'eager' : 'lazy'} decoding="async" alt={plant.name} />
+          </div>
           <div><small>{plant.code}</small><h3>{plant.name}</h3></div>
         </article>
       ))}
@@ -116,56 +164,86 @@ function PlantCards({ items }) {
   );
 }
 
-function GallerySlide({ slide, canAdvance, onAdvance }) {
+function GallerySlide({ slide, canAdvance, onAdvance, paused, hero }) {
   const [imageLoaded, setImageLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
+  const video = useRef(null);
 
   useEffect(() => {
-    if (!canAdvance || (!imageLoaded && !failed)) return;
+    if (paused || !canAdvance || (!imageLoaded && !failed)) return;
     const timer = setTimeout(onAdvance, 3000);
     return () => clearTimeout(timer);
-  }, [canAdvance, imageLoaded, failed, onAdvance]);
+  }, [canAdvance, imageLoaded, failed, onAdvance, paused]);
+
+  useEffect(() => {
+    if (paused) video.current?.pause();
+    else video.current?.play()?.catch(() => {});
+  }, [paused]);
 
   return (
     <figure>
       {failed ? <div className="gallery-unavailable">Media unavailable</div>
         : slide.kind === 'video' ? (
-          <video src={media(slide.file_key)} aria-label={slide.caption || 'Garden video'}
-            autoPlay muted playsInline loop={!canAdvance} disablePictureInPicture preload="metadata"
+          <video ref={video} src={media(slide.file_key)} aria-label={slide.caption || 'Garden video'}
+            autoPlay={!paused} muted playsInline loop={!canAdvance} disablePictureInPicture preload="metadata"
             onEnded={canAdvance ? onAdvance : undefined} onError={() => setFailed(true)} />
         ) : (
-          <img src={slide.src || media(slide.file_key)} alt={slide.caption || 'Garden photograph'}
+          <img {...(slide.src ? { src: slide.src } : imageSource(slide.file_key, featureWidths))}
+            sizes={hero ? '(max-width: 800px) 90vw, 48vw' : '(max-width: 800px) 90vw, 760px'}
+            fetchPriority={hero ? 'high' : 'auto'} alt={slide.caption || 'Garden photograph'}
             decoding="async" onLoad={() => setImageLoaded(true)} onError={() => setFailed(true)} />
         )}
-      <figcaption>{slide.caption || 'Garden gallery'}</figcaption>
+      <figcaption>{slide.code && <span>{slide.code}</span>}{slide.caption || 'Garden gallery'}</figcaption>
     </figure>
   );
 }
 
-function Gallery({ items, label, initialIndex = 0 }) {
+function Gallery({ items, label, initialIndex = 0, hero = false }) {
   const [index, setIndex] = useState(initialIndex);
+  const [paused, setPaused] = useState(false);
+  const swipeStart = useRef(null);
   const current = index % items.length;
   const slide = items[current];
   const advance = useCallback(() => {
     setIndex(previous => previous % items.length === current ? (current + 1) % items.length : previous);
   }, [current, items.length]);
+  const previous = () => setIndex((current + items.length - 1) % items.length);
+  const multiple = items.length > 1;
 
   return (
-    <section className="gallery" aria-label={label} aria-roledescription="carousel">
-      <GallerySlide key={slide.id || slide.file_key} slide={slide} canAdvance={items.length > 1} onAdvance={advance} />
-      {items.length > 1 && (
+    <section className={hero ? 'gallery hero-gallery' : 'gallery'} aria-label={label} aria-roledescription="carousel"
+      tabIndex={multiple ? 0 : undefined} onKeyDown={event => {
+        if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+        event.preventDefault();
+        if (event.key === 'ArrowLeft') previous();
+        else advance();
+      }}>
+      <div className="gallery-frame" onTouchStart={event => {
+        const touch = event.changedTouches[0];
+        swipeStart.current = [touch.clientX, touch.clientY];
+      }} onTouchEnd={event => {
+        if (!multiple || !swipeStart.current) return;
+        const touch = event.changedTouches[0];
+        const distance = touch.clientX - swipeStart.current[0];
+        const vertical = touch.clientY - swipeStart.current[1];
+        swipeStart.current = null;
+        if (Math.abs(distance) <= 45 || Math.abs(distance) <= Math.abs(vertical)) return;
+        if (distance > 0) previous();
+        else advance();
+      }}>
+        <GallerySlide key={slide.id || slide.file_key} slide={slide} canAdvance={multiple} onAdvance={advance} paused={paused} hero={hero} />
+      </div>
+      {(multiple || slide.kind === 'video') && (
         <div className="gallerynav">
-          <button type="button" aria-label="Previous slide" onClick={() => setIndex((current + items.length - 1) % items.length)}>←</button>
-          <div className="gallery-position">
-            <span aria-live="polite">{current + 1} / {items.length}</span>
-            {items.length <= 8 && <div className="gallery-dots">
-              {items.map((item, slideIndex) => (
-                <button key={item.id || item.file_key} type="button" aria-label={'Show slide ' + (slideIndex + 1)}
-                  aria-current={slideIndex === current} onClick={() => setIndex(slideIndex)} />
-              ))}
-            </div>}
+          {multiple && <span className="gallery-position" aria-live={paused ? 'polite' : 'off'}>
+            {String(current + 1).padStart(2, '0')} / {String(items.length).padStart(2, '0')}
+          </span>}
+          <div className="gallery-actions">
+            {multiple && <button type="button" aria-label="Previous slide" onClick={previous}>‹</button>}
+            <button type="button" className="gallery-pause" onClick={() => setPaused(value => !value)}
+              aria-label={paused ? 'Play slideshow' : 'Pause slideshow'}>{paused ? '▶' : 'Ⅱ'}</button>
+            {multiple && <button type="button" aria-label="Next slide" onClick={advance}>›</button>}
           </div>
-          <button type="button" aria-label="Next slide" onClick={() => setIndex((current + 1) % items.length)}>→</button>
         </div>
       )}
     </section>
@@ -181,7 +259,7 @@ function PlantCatalog() {
   return (
     <section className="section catalog">
       <div className="catalog-heading">
-        <h1>Explore the <em>plants.</em></h1>
+        <h1>Explore the plant collection</h1>
         <p>Browse the collection by plant name or its permanent ID.</p>
         <p className="catalog-note"><strong>Note:</strong> Get Full details and description by visiting the garden.</p>
       </div>
@@ -197,7 +275,7 @@ function PlantCatalog() {
         : (
           <>
             <p className="resultcount" role="status">{plants.total} {plants.total === 1 ? 'plant' : 'plants'} found</p>
-            {plants.items.length > 0 ? <PlantCards items={plants.items} /> : (
+            {plants.items.length > 0 ? <PlantCards items={plants.items} catalog /> : (
               <div className="empty"><h3>{query.trim() ? 'No matching plants' : 'No plants have been published yet'}</h3></div>
             )}
             {pageCount > 1 && (
@@ -215,21 +293,35 @@ function PlantCatalog() {
 
 function Home({ introduction, gallery }) {
   const [featured, error] = useLoad('/plants?featured=1');
-  const initialSlide = Math.max(0, gallery.findIndex(item => item.kind === 'video'));
+  const specimens = (featured?.items || []).map(plant => ({
+    id: 'plant-' + plant.code, code: plant.code, caption: plant.name, file_key: plant.image_key,
+  }));
+  const slides = [...gallery, ...specimens];
+  if (!slides.length) slides.push(...facilities);
+  const initialSlide = Math.max(0, slides.findIndex(item => item.kind === 'video'));
   return (
     <>
-      <section className="hero premium-hero">
-        <div className="hero-copy">
-          <h1>Discover the garden’s <em>medicinal plants.</em></h1>
-          <p>{introduction || 'Explore our collection of herbal and medicinal plants. When you visit, scan a plant’s label to read its guide.'}</p>
-          <div className="hero-actions">
-            <a className="btn light" href="/plants">Explore the collection →</a>
-            <a className="textlink" href="/about">About the garden</a>
+      <section className="premium-hero" aria-labelledby="hero-title">
+        <div className="hero-layout">
+          <div className="hero-copy">
+            <p className="hero-eyebrow">Ayurvedic plant collection</p>
+            <h1 id="hero-title">Medicinal Flora of the Mahashakti Garden</h1>
+            <p className="hero-intro">{introduction || 'Explore our collection of herbal and Ayurvedic plants. In the garden, scan a plant’s QR label to read its full guide on your phone.'}</p>
+            <p className="hero-scan-note"><ScanIcon /> QR plant guides available in the garden</p>
+            <div className="hero-actions">
+              <a className="btn light" href="/plants">Explore the collection <span aria-hidden="true">→</span></a>
+              <a className="btn hero-secondary" href="/about">About the garden</a>
+            </div>
+          </div>
+          <div className="hero-visual">
+            <Gallery key={slides[initialSlide].id} items={slides} label="Garden and featured plant gallery" initialIndex={initialSlide} hero />
           </div>
         </div>
-        <div className="hero-visual">
-          <Gallery key={gallery[0].id} items={gallery} label="Mahashakti gallery" initialIndex={initialSlide} />
-        </div>
+        <dl className="hero-facts">
+          <div><dt>3,000+ plant species</dt><dd>According to company records</dd></div>
+          <div><dt>QR plant labels</dt><dd>Digital guides on your phone</dd></div>
+          <div><dt>Since 1990</dt><dd>Mahashakti’s Ayurvedic heritage</dd></div>
+        </dl>
       </section>
       <section className="section featured-section">
         <div className="section-head">
@@ -410,6 +502,8 @@ function PublicFooter() {
 
 function Public({ route }) {
   const [site] = useLoad('/site');
+  const scanDialog = useRef(null);
+  const openScanGuide = () => scanDialog.current?.showModal();
   const settings = site?.settings;
   const name = settings?.title && settings.title !== 'Herbal Garden' ? settings.title : gardenName;
   const introduction = settings?.intro !== 'Discover our living collection of herbal and medicinal plants.' ? settings?.intro : '';
@@ -428,16 +522,20 @@ function Public({ route }) {
   return (
     <div className="public-shell">
       <header className="public-header">
-        <Brand name={name} />
-        <nav className="desktop-navigation" aria-label="Main navigation">{links}</nav>
-        <NavigationDrawer name={name} route={route} />
+        <div className="site-header-inner">
+          <Brand name={name} />
+          <nav className="desktop-navigation" aria-label="Main navigation">{links}</nav>
+          <button className="btn scan-trigger" type="button" onClick={openScanGuide}><ScanIcon /> Scan guide</button>
+          <NavigationDrawer name={name} route={route} onScanGuide={openScanGuide} />
+        </div>
       </header>
       <main>
         {route === '/about' ? <About about={about} gallery={site?.gallery || []} />
           : route === '/plants' ? <PlantCatalog />
-          : <Home introduction={introduction} gallery={site?.gallery?.length ? site.gallery : facilities} />}
+          : <Home introduction={introduction} gallery={site?.gallery || []} />}
       </main>
       <PublicFooter />
+      <ScanGuide dialog={scanDialog} />
     </div>
   );
 }
@@ -461,7 +559,8 @@ function PlantGuide({ token }) {
         </section>
       ) : !plant ? <p className="loading-state" role="status">Loading plant guide…</p> : (
         <article className="qrbox">
-          <img src={media(plant.image_key)} alt={plant.name} />
+          <img {...imageSource(plant.image_key, featureWidths)} sizes="(max-width: 740px) 92vw, 696px"
+            fetchPriority="high" decoding="async" alt={plant.name} />
           <div>
             <p className="eyebrow">Plant {plant.code}</p>
             <h1>{plant.name}</h1>
@@ -476,7 +575,9 @@ function PlantGuide({ token }) {
 const route = location.pathname.replace(/\/+$/, '') || '/';
 const root = createRoot(document.getElementById('root'));
 if (route === '/admin' || route.startsWith('/admin/')) {
-  root.render(<Admin brand={<Brand />} />);
+  root.render(<Suspense fallback={<p className="loading-state" role="status">Loading garden administration.</p>}>
+    <Admin brand={<Brand />} />
+  </Suspense>);
 } else if (route === '/p' || route.startsWith('/p/')) {
   const parts = route.split('/');
   root.render(<PlantGuide token={parts.length === 3 ? parts[2] : 'invalid'} />);
