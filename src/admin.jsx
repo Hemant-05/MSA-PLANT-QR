@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { api, json, media } from './api.js';
-import { importPlants } from './bulk-import.js';
+import { importPlants, prepareImport } from './bulk-import.js';
 
 const sections = {
   plants: 'Plant collection',
@@ -8,6 +8,16 @@ const sections = {
   site: 'Website content',
   gallery: 'Gallery media',
 };
+
+function ImportPhoto({ photo, name }) {
+  const [url, setUrl] = useState('');
+  useEffect(() => {
+    const previewUrl = URL.createObjectURL(photo);
+    setUrl(previewUrl);
+    return () => URL.revokeObjectURL(previewUrl);
+  }, [photo]);
+  return url && <img className="import-photo" src={url} alt={'Display photo for ' + name} loading="lazy" />;
+}
 
 function PlantForm({ plant, submit, close, busy }) {
   return (
@@ -83,6 +93,7 @@ export default function Admin({ brand }) {
   const [tab, setTab] = useState('plants');
   const [editor, setEditor] = useState(null);
   const [importProgress, setImportProgress] = useState('');
+  const [importReview, setImportReview] = useState(null);
 
   async function refresh({ initial = false } = {}) {
     try {
@@ -189,7 +200,7 @@ export default function Admin({ brand }) {
         <aside aria-label="Admin sections">
           {Object.entries(sections).map(([key, title]) => (
             <button key={key} aria-pressed={tab === key} className={tab === key ? 'selected' : ''} disabled={busy}
-              onClick={() => { setTab(key); setEditor(null); setStatus(''); setError(''); }}>{title}</button>
+              onClick={() => { setTab(key); setEditor(null); setStatus(''); setError(''); if (key !== 'import') setImportReview(null); }}>{title}</button>
           ))}
           <a className="btn outline" href="/api/admin/export">Export QR labels (ZIP)</a>
         </aside>
@@ -208,26 +219,80 @@ export default function Admin({ brand }) {
             </>
           )}
           {tab === 'import' && (
-            <form onSubmit={submit(async data => {
-              setImportProgress('Reading the CSV and matching files…');
-              try {
-                return await importPlants(data, (processed, total) => setImportProgress(processed + ' of ' + total + ' rows checked. Uploading next batch…'));
-              } finally {
-                setImportProgress('');
-              }
-            }, {
-              onSuccess: downloadImportReport,
-              message: report => report.filter(row => row.status === 'imported').length + ' of ' + report.length + ' rows imported. See the downloaded report for details.',
-            })}>
-              <p>Select photos and PDFs whose filenames start with the plant ID. A filename like <code>MB015-Fiddle-leaf-Fig-Poster-2page.pdf</code> gives plant ID <strong>MB015</strong> and name <strong>Fiddle leaf Fig</strong>.</p>
-              <p>Use a CSV to supply custom plant names or match files with different names. Existing plant IDs are skipped.</p>
-              <a href={'data:text/csv;charset=utf-8,' + encodeURIComponent('code,name,image,pdf\r\nMB015,Fiddle-leaf fig,,\r\n')} download="plant-import-template.csv">Download sample CSV</a>
-              <label>CSV file (optional)<input type="file" name="csv" accept=".csv,text/csv" disabled={busy} /></label>
-              <label>Plant photos<input type="file" name="files" accept=".jpg,.jpeg,.png,.webp" multiple disabled={busy} required /></label>
-              <label>Plant guide PDFs<input type="file" name="files" accept=".pdf" multiple disabled={busy} required /></label>
-              {importProgress && <p role="status">{importProgress}</p>}
-              <button disabled={busy}>{busy ? 'Importing…' : 'Import plants'}</button>
-            </form>
+            <>
+              <form onChange={() => setImportReview(null)} onSubmit={submit(async data => {
+                setImportProgress('Opening the selected files…');
+                try {
+                  return await prepareImport(data, (current, total) => setImportProgress('Reading PDF ' + current + ' of ' + total + '…'));
+                } finally {
+                  setImportProgress('');
+                }
+              }, { onSuccess: setImportReview, reload: false })}>
+                <p>Upload plant PDFs or a ZIP of PDFs. The importer reads the ID and name printed on page two and uses the first gallery photo as the display image.</p>
+                <div className="form-grid">
+                  <label>PDFs ZIP<input type="file" name="pdfZip" accept=".zip" disabled={busy} /></label>
+                  <label>Individual PDFs<input type="file" name="files" accept=".pdf" multiple disabled={busy} /></label>
+                </div>
+                <details>
+                  <summary>Import with separate photos instead</summary>
+                  <div className="form-grid">
+                    <label>Photos ZIP<input type="file" name="imageZip" accept=".zip" disabled={busy} /></label>
+                    <label>Individual photos<input type="file" name="files" accept=".jpg,.jpeg,.png,.webp" multiple disabled={busy} /></label>
+                  </div>
+                  <label>CSV file (optional)<input type="file" name="csv" accept=".csv,text/csv" disabled={busy} /></label>
+                  <p>Use CSV filenames to override automatic matching. <a href={'data:text/csv;charset=utf-8,' + encodeURIComponent('code,name,image,pdf\r\nMB015,Fiddle-leaf fig,,\r\n')} download="plant-import-template.csv">Download sample CSV</a></p>
+                </details>
+                {importProgress && !importReview && <p role="status">{importProgress}</p>}
+                <button disabled={busy}>Review plants</button>
+              </form>
+              {importReview && <form onSubmit={submit(async () => {
+                try {
+                  return await importPlants(importReview, (processed, total) => setImportProgress(processed + ' of ' + total + ' rows checked. Uploading next batch…'));
+                } finally {
+                  setImportProgress('');
+                }
+              }, {
+                onSuccess: downloadImportReport,
+                message: report => report.filter(row => row.status === 'imported').length + ' of ' + report.length + ' rows imported. See the downloaded report for details.',
+              })}>
+                <h2>Review plant names</h2>
+                <p>Edit any display name below. Existing plant IDs are skipped.</p>
+                <div className="tablewrap import-review">
+                  <table>
+                    <thead><tr><th scope="col">Plant ID</th><th scope="col">Display name</th><th scope="col">Files and preview</th></tr></thead>
+                    <tbody>
+                      {importReview.entries.map(({ row, status, preview }, index) => (
+                        <tr key={index}>
+                          <td>{row.code}</td>
+                          <td><input aria-label={'Display name for ' + row.code} value={row.name} disabled={busy || Boolean(status)}
+                            required maxLength={255} pattern=".*\S.*" onChange={event => {
+                              const name = event.target.value;
+                              setImportReview(review => ({
+                                ...review,
+                                entries: review.entries.map((entry, position) => position === index
+                                  ? { ...entry, row: { ...entry.row, name } }
+                                  : entry),
+                              }));
+                            }} /></td>
+                          <td>
+                            {preview && <ImportPhoto photo={preview} name={row.name} />}
+                            {!preview && !status && <span>{row.image}</span>}
+                            {row.pdf && <span>{row.pdf}</span>}
+                            {status && <span>{status}</span>}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                {importReview.skipped.length > 0 && <details>
+                  <summary>{importReview.skipped.length} PDFs with unreadable filenames</summary>
+                  <ul>{importReview.skipped.map(item => <li key={item.filename}>{item.filename}</li>)}</ul>
+                </details>}
+                {importProgress && <p role="status">{importProgress}</p>}
+                <button disabled={busy || !importReview.entries.some(entry => !entry.status)}>{busy ? 'Importing…' : 'Import plants'}</button>
+              </form>}
+            </>
           )}
           {tab === 'site' && (site?.settings ? (
             <form onSubmit={submit(data => api('/admin/site', json('PUT', Object.fromEntries(data))), { message: 'Website content saved.' })}>

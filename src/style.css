@@ -923,6 +923,10 @@ tbody tr:hover { background: #f7f9f4; }
 td a { text-decoration: underline; text-underline-offset: 3px; }
 td button { min-height: 34px; padding: .4rem .7rem; font-size: .82rem; }
 .table-actions > * { margin-right: .75rem; }
+.import-review td:last-child { white-space: normal; overflow-wrap: anywhere; }
+.import-review td span { display: block; }
+.import-photo { width: 84px; height: 64px; object-fit: cover; border-radius: 8px; margin-bottom: .35rem; }
+.import-review input { min-width: 12rem; }
 .plant-status {
   display: inline-block;
   border-radius: 99px;

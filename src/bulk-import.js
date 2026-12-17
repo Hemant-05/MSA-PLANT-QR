@@ -1,17 +1,18 @@
 import { parse } from 'csv-parse/browser/esm/sync';
 import { api } from './api.js';
 import { matchImportFilename, rowsFromPdfFilenames } from '../shared/import-filenames.js';
+import { indexImportZip } from './import-zip.js';
 
 const columns = ['code', 'name', 'image', 'pdf'];
 const mib = 1024 * 1024;
 const csvCell = value => '"' + value.replaceAll('"', '""') + '"';
 
-async function uploadBatch(batch) {
+async function uploadBatch(batch, extracted) {
   const csv = [columns.join(','), ...batch.map(({ row }) => columns.map(column => csvCell(row[column])).join(','))].join('\r\n');
   const data = new FormData();
   data.append('source', 'upload');
   data.append('csv', new Blob([csv], { type: 'text/csv' }), 'plants.csv');
-  for (const file of new Set(batch.flatMap(item => item.files))) data.append('files', file);
+  for (const file of new Set(batch.flatMap(item => item.files))) data.append('files', extracted.get(file), file.name);
 
   try {
     return await api('/admin/import', { method: 'POST', body: data });
@@ -19,19 +20,62 @@ async function uploadBatch(batch) {
     if (error.status !== 413) throw error;
     if (batch.length === 1) return [{ code: batch[0].row.code, status: 'Upload exceeds the server limit. Reduce the photo or PDF size.' }];
     const middle = Math.ceil(batch.length / 2);
-    const first = await uploadBatch(batch.slice(0, middle));
-    return first.concat(await uploadBatch(batch.slice(middle)));
+    const first = await uploadBatch(batch.slice(0, middle), extracted);
+    return first.concat(await uploadBatch(batch.slice(middle), extracted));
   }
 }
 
-export async function importPlants(data, onProgress) {
+async function preparePdfOnly(files, onProgress) {
+  const pdfs = files.filter(file => /\.pdf$/i.test(file.name));
+  if (!pdfs.length || pdfs.length > 2000) throw new Error('Select 1–2,000 plant PDFs.');
+  const { extractPlantPdf } = await import('./plant-pdf.js');
+  const entries = [];
+  const ids = new Map();
+  for (const [index, file] of pdfs.entries()) {
+    onProgress(index + 1, pdfs.length);
+    try {
+      if (file.size > 20 * mib) throw new Error('The PDF exceeds 20 MiB.');
+      const { code, name, photo } = await extractPlantPdf(await file.read());
+      const image = { name: 'pdf-photo-' + code + '.jpg', size: photo.size, read: () => photo };
+      const entry = { row: { code, name, image: image.name, pdf: file.name }, files: [image, file], preview: photo };
+      const earlier = ids.get(code);
+      if (earlier) {
+        entry.status = earlier.status = 'More than one selected PDF contains plant ID ' + code + '. Select one PDF for this ID.';
+        delete earlier.preview;
+        delete entry.preview;
+        delete earlier.files;
+        delete entry.files;
+      } else {
+        ids.set(code, entry);
+      }
+      entries.push(entry);
+    } catch (error) {
+      entries.push({ row: { code: '', name: '', pdf: file.name }, status: error.message });
+    }
+  }
+  return { entries, skipped: [] };
+}
+
+export async function prepareImport(data, onProgress = () => {}) {
+  const archives = await Promise.all([
+    indexImportZip(data.get('imageZip'), 'image'),
+    indexImportZip(data.get('pdfZip'), 'pdf'),
+  ]);
   const filesByName = new Map();
   for (const file of data.getAll('files')) {
+    if (!file.name) continue;
     if (filesByName.has(file.name)) throw new Error('Duplicate selected filename: ' + file.name);
-    filesByName.set(file.name, file);
+    filesByName.set(file.name, { name: file.name, size: file.size, read: () => file });
+  }
+  for (const asset of archives.flat()) {
+    if (filesByName.has(asset.name)) throw new Error('Duplicate selected filename: ' + asset.name);
+    filesByName.set(asset.name, asset);
   }
   const filenames = [...filesByName.keys()];
   const csv = data.get('csv');
+  if (!csv?.name && !filenames.some(name => /\.(?:jpe?g|png|webp)$/i.test(name))) {
+    return preparePdfOnly([...filesByName.values()], onProgress);
+  }
   let rows;
   let skipped = [];
   if (csv?.name) {
@@ -50,23 +94,32 @@ export async function importPlants(data, onProgress) {
   if (rows.length + skipped.length > 2000) throw new Error('Select up to 2,000 plant rows at a time.');
   if (!rows.length && !skipped.length) throw new Error('Select plant guide PDFs or provide a CSV.');
 
-  const report = new Array(rows.length);
-  const batches = [];
-  let batch = [];
-  let bytes = 0;
-  for (const [index, row] of rows.entries()) {
+  const entries = rows.map(row => {
     let image;
     let pdf;
     try {
       image = matchImportFilename(filenames, row.code, 'image', row.image);
       pdf = matchImportFilename(filenames, row.code, 'pdf', row.pdf);
     } catch (error) {
-      report[index] = { code: row.code, status: error.message };
-      continue;
+      return { row, status: error.message };
     }
     const files = [filesByName.get(image), filesByName.get(pdf)];
     if (files.some(file => file.size > 20 * mib)) {
-      report[index] = { code: row.code, status: 'A selected file exceeds 20 MiB.' };
+      return { row, status: 'A selected file exceeds 20 MiB.' };
+    }
+    return { row: { ...row, image, pdf }, files };
+  });
+  return { entries, skipped };
+}
+
+export async function importPlants({ entries, skipped }, onProgress) {
+  const report = new Array(entries.length);
+  const batches = [];
+  let batch = [];
+  let bytes = 0;
+  for (const [index, { row, files, status }] of entries.entries()) {
+    if (status) {
+        report[index] = { code: row.code, ...(row.pdf && { filename: row.pdf }), status };
       continue;
     }
     const size = files[0].size + files[1].size;
@@ -75,25 +128,42 @@ export async function importPlants(data, onProgress) {
       batch = [];
       bytes = 0;
     }
-    batch.push({ index, row: { ...row, image, pdf }, files });
+    batch.push({ index, row, files });
     bytes += size;
   }
   if (batch.length) batches.push(batch);
 
   let processed = report.filter(Boolean).length;
   for (const pending of batches) {
-    onProgress(processed, rows.length);
+    onProgress(processed, entries.length);
     try {
-      const results = await uploadBatch(pending);
-      pending.forEach((item, index) => { report[item.index] = results[index]; });
+      const extracted = new Map();
+      const failures = new Map();
+      for (const file of new Set(pending.flatMap(item => item.files))) {
+        try {
+          extracted.set(file, await file.read());
+        } catch (error) {
+          failures.set(file, error.message);
+        }
+      }
+      const ready = pending.filter(({ index, row, files }) => {
+        const failed = files.find(file => failures.has(file));
+        if (!failed) return true;
+        report[index] = { code: row.code, status: failures.get(failed) };
+        return false;
+      });
+      if (ready.length) {
+        const results = await uploadBatch(ready, extracted);
+        ready.forEach((item, index) => { report[item.index] = results[index]; });
+      }
       processed += pending.length;
     } catch (error) {
       if (error.status === 401) throw error;
       for (const { row, index } of pending) {
-        report[index] = { code: row.code, status: 'Batch result could not be confirmed. ' + error.message };
+        report[index] ??= { code: row.code, status: 'Batch result could not be confirmed. ' + error.message };
       }
       break;
     }
   }
-  return rows.map((row, index) => report[index] ?? { code: row.code, status: 'Not attempted. Retry the import.' }).concat(skipped);
+  return entries.map(({ row }, index) => report[index] ?? { code: row.code, status: 'Not attempted. Retry the import.' }).concat(skipped);
 }
