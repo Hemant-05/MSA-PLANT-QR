@@ -71,6 +71,7 @@ function PlantTable({ rows, edit }) {
                   <td className="table-actions">
                     <button onClick={() => edit(plant)}>Edit</button>
                     <a href={'/api/admin/qr/' + plant.id}>Download SVG</a>
+                    <a href={'/api/admin/qr/' + plant.id + '/pdf'}>Download QR PDF</a>
                     {plant.active && <a href={'/p/' + plant.token} target="_blank" rel="noreferrer">Preview guide ↗</a>}
                   </td>
                 </tr>

@@ -353,7 +353,11 @@ body:has(.mobile-drawer[open]) { overflow: hidden; }
 }
 .gallery-actions .gallery-pause { font-size: .82rem; }
 .gallery-actions button:hover { background: var(--sage); color: var(--ink); }
-.about-gallery { max-width: 1060px; }
+.section.about-gallery {
+  --gallery-max-height: 420px;
+  max-width: calc(var(--gallery-max-height) * 16 / 9 + 2 * var(--gutter));
+}
+.about-gallery .gallery-frame { aspect-ratio: 16 / 9; max-height: var(--gallery-max-height); }
 
 .section {
   width: 100%;

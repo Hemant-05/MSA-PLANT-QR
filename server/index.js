@@ -3,7 +3,6 @@ import express from 'express';
 import multer from 'multer';
 import bcrypt from 'bcryptjs';
 import rateLimit from 'express-rate-limit';
-import QRCode from 'qrcode';
 import archiver from 'archiver';
 import { parse } from 'csv-parse/sync';
 import { randomBytes, createHash } from 'node:crypto';
@@ -12,6 +11,7 @@ import path from 'node:path';
 import { db } from './db.js';
 import { openStorage } from './storage.js';
 import { serveImageVariant } from './image-variants.js';
+import { qrLabelPdf, qrLabelSvg } from './qr-label.js';
 import { matchImportFilename, rowsFromPdfFilenames } from '../shared/import-filenames.js';
 
 const app = express();
@@ -35,7 +35,6 @@ const cookieOptions = { httpOnly: true, secure: production, sameSite: 'strict', 
 const randomToken = () => randomBytes(24).toString('hex');
 const hash = value => createHash('sha256').update(value).digest('hex');
 const qrUrl = token => base.origin + '/p/' + token;
-const qrSvg = token => QRCode.toString(qrUrl(token), { type: 'svg', errorCorrectionLevel: 'H', margin: 4 });
 const query = async (sql, values = []) => (await db.execute(sql, values))[0];
 const fail = (res, message, status = 400) => res.status(status).json({ error: message });
 const invalid = message => Object.assign(new Error(message), { status: 400 });
@@ -250,11 +249,14 @@ app.put('/api/admin/plants/:id', plantUpload, async (req, res) => {
   res.json({ ok: true });
 });
 
-app.get('/api/admin/qr/:id', async (req, res) => {
+app.get(['/api/admin/qr/:id', '/api/admin/qr/:id/:format'], async (req, res) => {
+  const format = req.params.format ?? 'svg';
+  if (format !== 'svg' && format !== 'pdf') return fail(res, 'Label format not found', 404);
   const [plant] = await query('SELECT code,token FROM plants WHERE id=?', [req.params.id]);
   if (!plant) return fail(res, 'Plant not found', 404);
-  const svg = await qrSvg(plant.token);
-  res.attachment(plant.code + '.svg').type('svg').send(svg);
+  const url = qrUrl(plant.token);
+  const label = format === 'pdf' ? await qrLabelPdf(url, plant.code) : qrLabelSvg(url, plant.code);
+  res.attachment(plant.code + '.' + format).type(format).send(label);
 });
 
 app.get('/api/admin/export', async (req, res, next) => {
@@ -269,7 +271,7 @@ app.get('/api/admin/export', async (req, res, next) => {
   try {
     for (const plant of rows) {
       if (res.destroyed) return;
-      zip.append(await qrSvg(plant.token), { name: plant.code + '.svg' });
+      zip.append(qrLabelSvg(qrUrl(plant.token), plant.code), { name: plant.code + '.svg' });
     }
     if (res.destroyed) return;
     zip.append(JSON.stringify(rows.map(plant => ({ ...plant, url: qrUrl(plant.token) })), null, 2), { name: 'private-mapping.json' });
