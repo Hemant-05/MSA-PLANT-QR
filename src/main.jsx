@@ -257,24 +257,30 @@ function PlantCatalog() {
   const pageCount = Math.max(1, Math.ceil((plants?.total || 0) / 24));
 
   return (
-    <section className="section catalog">
+    <section className="section catalog" aria-labelledby="catalog-title">
       <div className="catalog-heading">
-        <h1>Explore the plant collection</h1>
-        <p>Browse the collection by plant name or its permanent ID.</p>
-        <p className="catalog-note"><strong>Note:</strong> Get Full details and description by visiting the garden.</p>
+        <div>
+          <h1 id="catalog-title">Plant collection</h1>
+          <p>Search our medicinal plants by name or plaque ID.</p>
+        </div>
+        <p className="catalog-note"><ScanIcon /> Get Full details and description by visiting the garden.</p>
       </div>
-      <label className="catalog-search">
-        Search by plant name or ID
-        <input type="search" value={query} placeholder="For example, Tulsi or MB001" onChange={event => {
-          setQuery(event.target.value);
-          setPage(1);
-        }} />
-      </label>
+      <div className="catalog-toolbar">
+        <label className="catalog-search">
+          Search by plant name or ID
+          <input type="search" enterKeyHint="search" value={query} placeholder="Try Tulsi or MB001" onChange={event => {
+            setQuery(event.target.value);
+            setPage(1);
+          }} />
+        </label>
+        <p className="resultcount" role="status">
+          {plants ? `${plants.total} ${plants.total === 1 ? 'plant' : 'plants'} found` : ''}
+        </p>
+      </div>
       {error ? <p role="alert" className="notice">{error.message}</p>
         : !plants ? <p className="loading-state" role="status">Loading plants…</p>
         : (
           <>
-            <p className="resultcount" role="status">{plants.total} {plants.total === 1 ? 'plant' : 'plants'} found</p>
             {plants.items.length > 0 ? <PlantCards items={plants.items} catalog /> : (
               <div className="empty"><h3>{query.trim() ? 'No matching plants' : 'No plants have been published yet'}</h3></div>
             )}
@@ -304,10 +310,8 @@ function Home({ introduction, gallery }) {
       <section className="premium-hero" aria-labelledby="hero-title">
         <div className="hero-layout">
           <div className="hero-copy">
-            <p className="hero-eyebrow">Ayurvedic plant collection</p>
-            <h1 id="hero-title">Medicinal Flora of the Mahashakti Garden</h1>
+            <h1 id="hero-title">Medicinal flora of the Mahashakti Garden</h1>
             <p className="hero-intro">{introduction || 'Explore our collection of herbal and Ayurvedic plants. In the garden, scan a plant’s QR label to read its full guide on your phone.'}</p>
-            <p className="hero-scan-note"><ScanIcon /> QR plant guides available in the garden</p>
             <div className="hero-actions">
               <a className="btn light" href="/plants">Explore the collection <span aria-hidden="true">→</span></a>
               <a className="btn hero-secondary" href="/about">About the garden</a>
@@ -330,7 +334,7 @@ function Home({ introduction, gallery }) {
         </div>
         {error ? <p role="alert" className="notice">{error.message}</p>
           : !featured ? <p className="loading-state" role="status">Loading featured plants…</p>
-          : featured.items.length ? <PlantCards items={featured.items} />
+          : featured.items.length ? <PlantCards items={featured.items.slice(0, 4)} />
           : <div className="empty"><h3>No plants are featured yet</h3><a className="btn outline" href="/plants">Browse all plants</a></div>}
       </section>
       <section className="story-band">
@@ -403,11 +407,11 @@ function Journey() {
 function About({ about, gallery }) {
   return (
     <>
-      <section className="about-hero">
+      <section className="about-hero" aria-labelledby="about-title">
         <div>
-          <h1>Rooted in Ayurveda. <em>Growing with care.</em></h1>
+          <h1 id="about-title">About Mahashakti Ayurved</h1>
           <p className="prose">{about}</p>
-          <a className="btn" href="/plants">Browse the plant collection →</a>
+          <a className="btn" href="#journey-title">Read our journey <span aria-hidden="true">↓</span></a>
         </div>
         <img src={gardenPhoto} alt="Mahashakti Ayurved Botanical Garden sign" />
       </section>
