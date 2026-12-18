@@ -23,6 +23,8 @@ Use **Website content** to update the homepage introduction and About text. Use 
 
 Apply `migrations/001-plant-names.sql` once to the existing database before deploying this release. Fresh installations use `schema.sql`, which already includes the two columns. Deploy with the existing production `BASE_URL` and persistent `STORAGE_DIR` so printed QR labels continue to resolve. The scan URL now opens the stored PDF directly.
 
+If the app is deployed before the migration, it attempts to add the missing columns on its first plant request. When the app database user lacks `ALTER` access, the public catalog can still show plant IDs and English names. Run the migration in the app database with an account that can change its table structure to restore plant saves and multilingual search. If only one column is missing, run just that column's `ADD COLUMN` clause.
+
 After deployment, open **Admin → Bulk import → Read stored PDFs** to recover missing Hindi and botanical names from the saved guides. Check the proposals against their PDFs and save the reviewed names. Existing values are protected during backfill. Edit any of the five card fields under **Plant collection → Edit**. Use **Fill from PDF** to populate a form from a new or replacement poster.
 
 ### Restore missing uploads after a Hostinger redeployment

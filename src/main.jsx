@@ -17,24 +17,6 @@ const facilities = [
   { id: 'physio', src: '/brand/physio.webp', caption: 'Advanced Physiotherapy Centre' },
   { id: 'entrance', src: '/brand/entrance.webp', caption: 'Ayurvedic manufacturing unit' },
 ];
-const leadership = [
-  {
-    name: 'Vaidya Ganesh Ram Chouhan', role: 'Founder', image: '/brand/founder.webp',
-  },
-  {
-    name: 'Ashish Chouhan', role: 'Co-Founder', image: '/brand/ashish-chouhan.webp',
-  },
-  {
-    name: 'Dr. Manish Chouhan', role: 'Head of Ayurvedic Manufacturing and Formulation', image: '/brand/dr-manish-chouhan.webp',
-  },
-];
-const milestones = [
-  { year: '1990', title: 'Mahashakti Ayurved is established', description: 'Vaidya Ganesh Ram Chouhan begins his Ayurvedic practice, laying the foundation for the family enterprise.', image: leadership[0].image },
-  { year: '1990', title: 'The Ayurvedic care centre opens', description: 'The Chikitsa Evam Panchkarma Kendra begins offering consultations and Panchakarma services.', image: '/brand/hospital.webp' },
-  { year: '1990', title: 'The botanical garden takes root', description: 'Cultivation of medicinal plants begins. Today the collection includes more than 3,000 rare plant species, according to Mahashakti’s records.', image: gardenPhoto },
-  { year: '2025', title: 'Advanced Physiotherapy Centre', description: 'Physiotherapy becomes part of Mahashakti’s care services alongside its Ayurvedic practice.', image: '/brand/physio.webp' },
-  { year: 'Today', title: 'A growing family of services', description: 'The family continues its work through its manufacturing unit, two care centres, botanical garden and medicine store.', image: '/brand/entrance.webp' },
-];
 const doctors = [
   'Dr. Mrityunjay Tiwari',
   'Dr. Suryansh Mehra',
@@ -375,35 +357,16 @@ function Home({ introduction, gallery }) {
 }
 
 function Journey() {
-  const [active, setActive] = useState(0);
-  const milestone = milestones[active];
-  const topics = ['The founder', 'Ayurvedic care', 'The garden', 'Physiotherapy', 'Today'];
-
   return (
     <section className="section journey-section" aria-labelledby="journey-title">
       <h2 id="journey-title">Our journey</h2>
-      <div className="journey-chapters" role="group" aria-label="Journey milestones">
-        {topics.map((topic, index) => (
-          <button key={topic} type="button" aria-pressed={active === index} onClick={() => setActive(index)}>{topic}</button>
-        ))}
-      </div>
-      <article className={'journey-feature' + (active === 0 ? ' journey-founder' : '')} key={milestone.title} aria-live="polite">
-        <img className="journey-portrait" loading="lazy" decoding="async" src={milestone.image}
-          alt={active === 0 ? leadership[0].name : ''} />
+      <article className="journey-feature">
+        <img className="journey-portrait" loading="lazy" decoding="async" src="/brand/founder.webp"
+          alt="Vaidya Ganesh Ram Chouhan" />
         <div className="journey-narrative">
-          <span className="journey-year">{milestone.year}</span>
-          <h3>{active === 0 ? 'Vaidya Ganesh Ram Chouhan begins his practice' : milestone.title}</h3>
-          <p>{active === 0 ? 'He founded Mahashakti Ayurved so people could understand the ingredients they use and feel comfortable asking questions about their care.' : milestone.description}</p>
-          {active === 0 && (
-            <ul className="journey-family">
-              {leadership.slice(1).map(person => (
-                <li key={person.name}>
-                  <img loading="lazy" decoding="async" src={person.image} alt="" />
-                  <div><strong>{person.name}</strong><span>{person.role}</span></div>
-                </li>
-              ))}
-            </ul>
-          )}
+          <span className="journey-year">1990</span>
+          <h3>Vaidya Ganesh Ram Chouhan begins his practice</h3>
+          <p>He founded Mahashakti Ayurved so people could understand the ingredients they use and feel comfortable asking questions about their care.</p>
         </div>
       </article>
     </section>

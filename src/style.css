@@ -582,10 +582,6 @@ input:focus, textarea:focus, select:focus {
 .about-mission p { color: #425646; margin-bottom: 0; }
 
 #journey-title { scroll-margin-top: 100px; }
-.journey-chapters { display: flex; flex-wrap: wrap; gap: .55rem; margin: 1.2rem 0 1.4rem; }
-.journey-chapters button { background: transparent; color: var(--forest); border-color: #c7cdbd; border-radius: 100px; }
-.journey-chapters button:hover { background: #e9ecdf; color: var(--forest); }
-.journey-chapters button[aria-pressed="true"] { color: #fff; background: #193829; border-color: #193829; }
 .journey-feature {
   display: grid;
   grid-template-columns: minmax(0, 4fr) minmax(0, 6fr);
@@ -600,10 +596,6 @@ input:focus, textarea:focus, select:focus {
 .journey-year { display: block; font: 500 clamp(3.75rem, 9vw, 8rem)/.85 var(--serif); color: #e7d4a3; margin-bottom: .26em; }
 .journey-narrative h3 { max-width: 22ch; font: 600 clamp(1.65rem, 3vw, 2.8rem)/1.05 var(--serif); }
 .journey-narrative p { color: #dce5d7; max-width: 49ch; }
-.journey-family { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin: 1.4rem 0 0; padding: 0; list-style: none; }
-.journey-family li { display: flex; align-items: center; gap: .65rem; min-width: 0; font-size: .77rem; overflow-wrap: anywhere; }
-.journey-family img { width: 44px; height: 54px; border-radius: 50% 50% 42% 42%; object-fit: cover; object-position: center 24%; flex: none; }
-.journey-family span { display: block; color: #dce5d7; line-height: 1.4; }
 
 .facility-grid {
   display: grid;
@@ -825,7 +817,7 @@ td button { min-height: 34px; padding: .4rem .7rem; font-size: .82rem; }
 @media (max-width: 800px) {
   .journey-feature { grid-template-columns: 1fr; border-radius: 8px 40px 8px 40px; }
   .journey-feature .journey-portrait { height: auto; aspect-ratio: 16 / 10; }
-  .journey-founder .journey-portrait { object-position: center 18%; }
+  .journey-feature .journey-portrait { object-position: center 18%; }
   .hero-visual .gallery-frame { border-radius: 10px 36px 10px 24px; }
   .hero-layout, .about-hero, .story-band, .about-details { grid-template-columns: minmax(0, 1fr); }
   .hero-layout { max-width: 620px; padding-block: 2.8rem 2rem; gap: 2rem; }
@@ -858,9 +850,6 @@ td button { min-height: 34px; padding: .4rem .7rem; font-size: .82rem; }
 
 @media (max-width: 520px) {
   :root { --gutter: 16px; }
-  .journey-chapters { gap: .4rem; }
-  .journey-chapters button { padding-inline: .75rem; font-size: .79rem; }
-  .journey-family { grid-template-columns: 1fr; }
   .footer-columns { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
   .site-header-inner { min-height: 64px; padding-block: .55rem; }
   .brand-type strong { font-size: 1rem; }

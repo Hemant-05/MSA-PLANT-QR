@@ -14,6 +14,7 @@ import { openStorage } from './storage.js';
 import { serveImageVariant } from './image-variants.js';
 import { galleryVideo } from './gallery-video.js';
 import { qrLabelPdf, qrLabelSvg } from './qr-label.js';
+import { createPlantSchemaCheck } from './plant-schema.js';
 import { matchImportFilename, rowsFromPdfFilenames } from '../shared/import-filenames.js';
 
 const app = express();
@@ -39,6 +40,7 @@ const randomToken = () => randomBytes(24).toString('hex');
 const hash = value => createHash('sha256').update(value).digest('hex');
 const qrUrl = token => base.origin + '/p/' + token;
 const query = async (sql, values = []) => (await db.execute(sql, values))[0];
+const ensurePlantSchema = createPlantSchemaCheck(query);
 const fail = (res, message, status = 400) => res.status(status).json({ error: message });
 const invalid = message => Object.assign(new Error(message), { status: 400 });
 const sessionToken = req => req.headers.cookie?.split(';').map(value => value.trim())
@@ -115,10 +117,13 @@ app.get('/api/plants', async (req, res) => {
   const page = Math.min(100000, Math.max(1, parseInt(req.query.page, 10) || 1));
   const search = '%' + String(req.query.q || '').slice(0, 100) + '%';
   const featured = req.query.featured === '1' ? ' AND featured=1' : '';
-  const where = 'active=1 AND (name LIKE ? OR code LIKE ? OR hindi_name LIKE ? OR botanical_name LIKE ?)' + featured;
-  const terms = [search, search, search, search];
+  const hasNames = await ensurePlantSchema();
+  const nameColumns = hasNames ? 'hindi_name,botanical_name' : 'NULL AS hindi_name,NULL AS botanical_name';
+  const where = 'active=1 AND (name LIKE ? OR code LIKE ?' +
+    (hasNames ? ' OR hindi_name LIKE ? OR botanical_name LIKE ?' : '') + ')' + featured;
+  const terms = Array(hasNames ? 4 : 2).fill(search);
   const [items, totals] = await Promise.all([
-    query(`SELECT code,name,hindi_name,botanical_name,image_key FROM plants WHERE ${where} ORDER BY code LIMIT 24 OFFSET ${(page - 1) * 24}`, terms),
+    query(`SELECT code,name,${nameColumns},image_key FROM plants WHERE ${where} ORDER BY code LIMIT 24 OFFSET ${(page - 1) * 24}`, terms),
     query(`SELECT COUNT(*) total FROM plants WHERE ${where}`, terms),
   ]);
   res.json({ items, total: totals[0].total });
@@ -237,6 +242,11 @@ function plantNames(body) {
 
 app.use('/api/admin', auth);
 
+async function requirePlantSchema(req, res, next) {
+  if (await ensurePlantSchema()) return next();
+  return fail(res, 'The plant database needs an update. Run migrations/001-plant-names.sql in Hostinger phpMyAdmin, then retry.', 503);
+}
+
 app.get('/api/admin/ocr/hin.traineddata.gz', (req, res) => {
   const model = createRequire(import.meta.url).resolve('@tesseract.js-data/hin/4.0.0_best_int/hin.traineddata.gz');
   res.type('application/gzip').sendFile(model);
@@ -250,7 +260,7 @@ app.get('/api/admin/plants/:id/pdf', async (req, res, next) => {
   await sendPlantPdf(plant.pdf_key, res, next);
 });
 
-app.post('/api/admin/plant-names', async (req, res) => {
+app.post('/api/admin/plant-names', requirePlantSchema, async (req, res) => {
   const rows = req.body?.rows;
   if (!Array.isArray(rows) || !rows.length || rows.length > 25) return fail(res, 'Send between 1 and 25 plant rows.');
   const records = rows.map(row => {
@@ -269,7 +279,7 @@ app.post('/api/admin/plant-names', async (req, res) => {
   res.json(results);
 });
 
-app.post('/api/admin/plants', plantUpload, async (req, res) => {
+app.post('/api/admin/plants', requirePlantSchema, plantUpload, async (req, res) => {
   await withUploads(req, async (keep, write) => {
     const [code, name, hindi, botanical] = plantFields(req.body);
     const image = await keep(req.files?.image?.[0], 'image');
@@ -280,7 +290,7 @@ app.post('/api/admin/plants', plantUpload, async (req, res) => {
   res.json({ ok: true });
 });
 
-app.put('/api/admin/plants/:id', plantUpload, async (req, res) => {
+app.put('/api/admin/plants/:id', requirePlantSchema, plantUpload, async (req, res) => {
   const found = await withUploads(req, async (keep, write) => {
     const [plant] = await query('SELECT id,code,hindi_name,botanical_name FROM plants WHERE id=?', [req.params.id]);
     if (!plant) return false;
@@ -354,7 +364,7 @@ async function copyImportFile(source) {
   return { path: temp };
 }
 
-app.post('/api/admin/import', (req, res, next) => {
+app.post('/api/admin/import', requirePlantSchema, (req, res, next) => {
   if (Number(req.headers['content-length']) > maxImportSize) return fail(res, 'Import request exceeds 44 MiB. Send fewer files in each batch.', 413);
   next();
 }, importUpload, async (req, res) => {
