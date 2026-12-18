@@ -1,25 +1,8 @@
 import { getDocument, GlobalWorkerOptions, ImageKind, OPS, Util } from 'pdfjs-dist';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
+import { readPlantHeading } from '../shared/plant-pdf-heading.js';
 
 GlobalWorkerOptions.workerSrc = workerUrl;
-
-function readHeading(items, [left, bottom, right, top]) {
-  const width = right - left;
-  const header = items.filter(item => item.str && item.transform[5] > bottom + (top - bottom) * .79);
-  const ids = new Set(header.flatMap(item => item.str.match(/\bMB\s*\d{2,}\b/gi) || [])
-    .map(id => id.replace(/\s/g, '').toUpperCase()));
-  if (ids.size !== 1) throw new Error('Could not identify one plant ID in the page-two heading.');
-
-  const title = header.filter(item => item.transform[4] < left + width * .32 && item.height >= width * .022 && /\p{L}/u.test(item.str))
-    .sort((a, b) => b.height - a.height)[0];
-  if (!title) throw new Error('Could not read the plant name on page two.');
-  const name = header.filter(item => Math.abs(item.transform[5] - title.transform[5]) < 2)
-    .sort((a, b) => a.transform[4] - b.transform[4])
-    .map(item => item.str)
-    .join(' ').split('|')[0].replace(/[\u0000-\u001F]/g, '').replace(/\s+/g, ' ').trim();
-  if (!name || name.length > 255) throw new Error('Could not read the plant name on page two.');
-  return { code: [...ids][0], name };
-}
 
 function firstGalleryPhoto(operatorList, [left, bottom, right, top]) {
   const transforms = [];
@@ -86,7 +69,7 @@ async function imageBlob(page, id) {
   return blob;
 }
 
-export async function extractPlantPdf(blob) {
+export async function extractPlantPdf(blob, { includePhoto = true } = {}) {
   const task = getDocument({
     data: new Uint8Array(await blob.arrayBuffer()),
     isEvalSupported: false,
@@ -99,7 +82,16 @@ export async function extractPlantPdf(blob) {
     if (pdf.numPages < 2) throw new Error('The PDF needs a second page with the plant photo gallery.');
     const page = await pdf.getPage(2);
     const { items } = await page.getTextContent();
-    const plant = readHeading(items, page.view);
+    const { hindiRegion, ...plant } = readPlantHeading(items, page.view);
+    if (hindiRegion) {
+      try {
+        const { readHindiRegion } = await import('./plant-pdf-ocr.js');
+        plant.hindi_name = await readHindiRegion(page, hindiRegion);
+      } catch {
+        // Keep the other extracted fields available for review if OCR cannot run.
+      }
+    }
+    if (!includePhoto) return plant;
     const id = firstGalleryPhoto(await page.getOperatorList(), page.view);
     return { ...plant, photo: await imageBlob(page, id) };
   } finally {

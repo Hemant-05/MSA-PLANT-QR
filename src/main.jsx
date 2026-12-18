@@ -20,15 +20,12 @@ const facilities = [
 const leadership = [
   {
     name: 'Vaidya Ganesh Ram Chouhan', role: 'Founder', image: '/brand/founder.webp',
-    description: 'Established Mahashakti Ayurved in 1990 with the aim of making traditional Ayurvedic knowledge easier to understand and use in daily life.',
   },
   {
     name: 'Ashish Chouhan', role: 'Co-Founder', image: '/brand/ashish-chouhan.webp',
-    description: 'Continues his father’s work across manufacturing, consultation, physiotherapy and the botanical garden, with an emphasis on clear guidance.',
   },
   {
     name: 'Dr. Manish Chouhan', role: 'Head of Ayurvedic Manufacturing and Formulation', image: '/brand/dr-manish-chouhan.webp',
-    description: 'Leads the development and manufacturing of Ayurvedic formulations at Mahashakti Ayurved’s own production unit.',
   },
 ];
 const milestones = [
@@ -49,7 +46,7 @@ const doctors = [
 export function Brand({ name = gardenName }) {
   return (
     <a className="brand" href="/">
-      <img src="/brand/garden-logo.webp" alt="" width="62" height="62" />
+      <img src="/brand/mahashakti-ayurved.webp" alt="" width="454" height="180" />
       {name === gardenName ? (
         <span className="brand-type"><strong>Mahashakti Ayurved</strong><small>Botanical Garden</small></span>
       ) : <span>{name}</span>}
@@ -126,7 +123,12 @@ function PlantCards({ items, catalog = false }) {
               sizes="(max-width: 800px) 45vw, 290px"
               loading={catalog && index < 5 ? 'eager' : 'lazy'} decoding="async" alt={plant.name} />
           </div>
-          <div><small>{plant.code}</small><h3>{plant.name}</h3></div>
+          <div className="plant-specimen">
+            <small>{plant.code}</small>
+            <h3>{plant.name}</h3>
+            {plant.hindi_name && <p className="plant-hindi" lang="hi">{plant.hindi_name}</p>}
+            {plant.botanical_name && <p className="plant-botanical"><i>{plant.botanical_name}</i></p>}
+          </div>
         </article>
       ))}
     </div>
@@ -282,7 +284,7 @@ function PlantCatalog() {
       <div className="catalog-heading">
         <div>
           <h1 id="catalog-title">Plant collection</h1>
-          <p>Search our medicinal plants by name or plaque ID.</p>
+          <p>Search by English, Hindi or botanical name, or enter a plaque ID.</p>
         </div>
         <p className="catalog-note"><ScanIcon /> Get Full details and description by visiting the garden.</p>
       </div>
@@ -331,7 +333,7 @@ function Home({ introduction, gallery }) {
       <section className="premium-hero" aria-labelledby="hero-title">
         <div className="hero-layout">
           <div className="hero-copy">
-            <h1 id="hero-title">Medicinal flora of the Mahashakti Garden</h1>
+            <h1 id="hero-title">Medicinal flora of the <em>Mahashakti Garden</em></h1>
             <p className="hero-intro">{introduction || 'Explore our collection of herbal and Ayurvedic plants. In the garden, scan a plant’s QR label to read its full guide on your phone.'}</p>
             <div className="hero-actions">
               <a className="btn light" href="/plants">Explore the collection <span aria-hidden="true">→</span></a>
@@ -373,54 +375,37 @@ function Home({ introduction, gallery }) {
 }
 
 function Journey() {
-  const list = useRef(null);
   const [active, setActive] = useState(0);
-
-  useEffect(() => {
-    if (!list.current || typeof IntersectionObserver === 'undefined') return;
-    const entries = Array.from(list.current.children);
-    const visible = new Set();
-    const observer = new IntersectionObserver(changes => {
-      for (const change of changes) {
-        if (change.isIntersecting) visible.add(change.target);
-        else visible.delete(change.target);
-      }
-      const target = window.innerHeight * .4;
-      const nearest = [...visible].sort((a, b) =>
-        Math.abs(a.getBoundingClientRect().top - target) - Math.abs(b.getBoundingClientRect().top - target),
-      )[0];
-      if (nearest) setActive(entries.indexOf(nearest));
-    }, { threshold: [0, .25, .5, .75, 1] });
-    entries.forEach(entry => observer.observe(entry));
-    return () => observer.disconnect();
-  }, []);
+  const milestone = milestones[active];
+  const topics = ['The founder', 'Ayurvedic care', 'The garden', 'Physiotherapy', 'Today'];
 
   return (
-    <section className="journey-section" aria-labelledby="journey-title">
-      <div className="section journey-layout">
-        <div className="journey-intro">
-          <h2 id="journey-title">Our journey</h2>
-          <p>From a single Ayurvedic practice to a growing family of care, cultivation and manufacturing.</p>
-          <div className="journey-current" aria-hidden="true" key={active}>
-            <span>{milestones[active].year}</span>
-            <p>{milestones[active].title}</p>
-          </div>
-        </div>
-        <ol className="journey-list" ref={list}>
-          {milestones.map((milestone, index) => (
-            <li key={milestone.title} className="journey-item" data-active={index === active} data-passed={index < active}>
-              <article className="journey-card">
-                <img loading="lazy" decoding="async" src={milestone.image} alt="" />
-                <div>
-                  <span className="journey-date">{milestone.year}</span>
-                  <h3>{milestone.title}</h3>
-                  <p>{milestone.description}</p>
-                </div>
-              </article>
-            </li>
-          ))}
-        </ol>
+    <section className="section journey-section" aria-labelledby="journey-title">
+      <h2 id="journey-title">Our journey</h2>
+      <div className="journey-chapters" role="group" aria-label="Journey milestones">
+        {topics.map((topic, index) => (
+          <button key={topic} type="button" aria-pressed={active === index} onClick={() => setActive(index)}>{topic}</button>
+        ))}
       </div>
+      <article className={'journey-feature' + (active === 0 ? ' journey-founder' : '')} key={milestone.title} aria-live="polite">
+        <img className="journey-portrait" loading="lazy" decoding="async" src={milestone.image}
+          alt={active === 0 ? leadership[0].name : ''} />
+        <div className="journey-narrative">
+          <span className="journey-year">{milestone.year}</span>
+          <h3>{active === 0 ? 'Vaidya Ganesh Ram Chouhan begins his practice' : milestone.title}</h3>
+          <p>{active === 0 ? 'He founded Mahashakti Ayurved so people could understand the ingredients they use and feel comfortable asking questions about their care.' : milestone.description}</p>
+          {active === 0 && (
+            <ul className="journey-family">
+              {leadership.slice(1).map(person => (
+                <li key={person.name}>
+                  <img loading="lazy" decoding="async" src={person.image} alt="" />
+                  <div><strong>{person.name}</strong><span>{person.role}</span></div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </article>
     </section>
   );
 }
@@ -454,19 +439,6 @@ function About({ about, gallery }) {
         </aside>
       </section>
       <Journey />
-      <section className="section about-team">
-        <div className="section-head">
-          <div><h2>The family behind Mahashakti</h2><p>Two generations contributing to the company’s practice and development.</p></div>
-        </div>
-        <div className="about-leadership">
-          {leadership.map(person => (
-            <article key={person.name}>
-              <img loading="lazy" decoding="async" src={person.image} alt={person.name} />
-              <div><h3>{person.name}</h3><p className="leadership-role">{person.role}</p><p>{person.description}</p></div>
-            </article>
-          ))}
-        </div>
-      </section>
       <section className="section about-facilities">
         <h2>Mahashakti facilities</h2>
         <div className="facility-grid">
@@ -500,7 +472,7 @@ function PublicFooter() {
       <div className="footer-inner">
         <div className="footer-columns">
           <div className="footer-company">
-            <a href="/"><img src="/brand/mahashakti-ayurved.webp" alt="Mahashakti Ayurved" width="454" height="180" loading="lazy" /></a>
+            <a href="/"><img src="/brand/garden-logo.webp" alt="Mahashakti Ayurved Botanical Garden" width="62" height="62" loading="lazy" /></a>
             <p>Ayurvedic heritage from Narmadapuram since 1990. One family brings together manufacturing, consultation, physiotherapy and a botanical garden.</p>
           </div>
           <div className="footer-contact">
@@ -568,38 +540,6 @@ function Public({ route }) {
   );
 }
 
-function PlantGuide({ token }) {
-  const endpoint = '/qr/' + encodeURIComponent(token);
-  const [plant, error] = useLoad(endpoint);
-
-  useEffect(() => {
-    if (plant) document.title = plant.name + ' | ' + gardenName;
-  }, [plant]);
-
-  return (
-    <main className="qrpage">
-      <header className="guide-header"><Brand /><NavigationDrawer name={gardenName} /></header>
-      {error ? (
-        <section className="qrbox qr-message" role="alert">
-          <h1>{error.status === 404 ? 'Plant guide unavailable' : 'Could not load the plant guide'}</h1>
-          <p>{error.status === 404 ? 'Check the QR label and try scanning it again.' : 'Check your connection and reload this page.'}</p>
-          {error.status !== 404 && <button onClick={() => location.reload()}>Try again</button>}
-        </section>
-      ) : !plant ? <p className="loading-state" role="status">Loading plant guide…</p> : (
-        <article className="qrbox">
-          <img {...imageSource(plant.image_key, featureWidths)} sizes="(max-width: 740px) 92vw, 696px"
-            fetchPriority="high" decoding="async" alt={plant.name} />
-          <div>
-            <p className="eyebrow">Plant {plant.code}</p>
-            <h1>{plant.name}</h1>
-            <a className="btn" href={'/api' + endpoint + '/pdf'} target="_blank" rel="noreferrer">Open plant guide (PDF) ↗</a>
-          </div>
-        </article>
-      )}
-    </main>
-  );
-}
-
 const route = location.pathname.replace(/\/+$/, '') || '/';
 const root = createRoot(document.getElementById('root'));
 if (route === '/admin' || route.startsWith('/admin/')) {
@@ -607,8 +547,7 @@ if (route === '/admin' || route.startsWith('/admin/')) {
     <Admin brand={<Brand />} />
   </Suspense>);
 } else if (route === '/p' || route.startsWith('/p/')) {
-  const parts = route.split('/');
-  root.render(<PlantGuide token={parts.length === 3 ? parts[2] : 'invalid'} />);
+  location.replace('/api/qr/' + encodeURIComponent(route.split('/')[2] || 'invalid') + '/pdf');
 } else {
   root.render(<Public route={route} />);
 }

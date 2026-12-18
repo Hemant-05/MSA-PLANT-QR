@@ -1,11 +1,11 @@
 import { parse } from 'csv-parse/browser/esm/sync';
-import { api } from './api.js';
+import { api, json } from './api.js';
 import { matchImportFilename, rowsFromPdfFilenames } from '../shared/import-filenames.js';
 import { indexImportZip } from './import-zip.js';
 
-const columns = ['code', 'name', 'image', 'pdf'];
+const columns = ['code', 'name', 'hindi_name', 'botanical_name', 'image', 'pdf'];
 const mib = 1024 * 1024;
-const csvCell = value => '"' + value.replaceAll('"', '""') + '"';
+const csvCell = value => '"' + String(value ?? '').replaceAll('"', '""') + '"';
 
 async function uploadBatch(batch, extracted) {
   const csv = [columns.join(','), ...batch.map(({ row }) => columns.map(column => csvCell(row[column])).join(','))].join('\r\n');
@@ -35,9 +35,10 @@ async function preparePdfOnly(files, onProgress) {
     onProgress(index + 1, pdfs.length);
     try {
       if (file.size > 20 * mib) throw new Error('The PDF exceeds 20 MiB.');
-      const { code, name, photo } = await extractPlantPdf(await file.read());
+      const { photo, ...details } = await extractPlantPdf(await file.read());
+      const { code } = details;
       const image = { name: 'pdf-photo-' + code + '.jpg', size: photo.size, read: () => photo };
-      const entry = { row: { code, name, image: image.name, pdf: file.name }, files: [image, file], preview: photo };
+      const entry = { row: { ...details, image: image.name, pdf: file.name }, files: [image, file], preview: photo };
       const earlier = ids.get(code);
       if (earlier) {
         entry.status = earlier.status = 'More than one selected PDF contains plant ID ' + code + '. Select one PDF for this ID.';
@@ -54,6 +55,41 @@ async function preparePdfOnly(files, onProgress) {
     }
   }
   return { entries, skipped: [] };
+}
+
+export async function readStoredPlantNames(plants, onProgress) {
+  const { extractPlantPdf } = await import('./plant-pdf.js');
+  const entries = [];
+  for (const [index, plant] of plants.entries()) {
+    onProgress(index + 1, plants.length);
+    const row = { id: plant.id, pdf_key: plant.pdf_key, code: plant.code, name: plant.name, hindi_name: '', botanical_name: '' };
+    let warning;
+    try {
+      const response = await fetch('/api/admin/plants/' + plant.id + '/pdf');
+      if (!response.ok) throw Object.assign(new Error('Stored PDF could not be opened.'), { status: response.status });
+      const names = await extractPlantPdf(await response.blob(), { includePhoto: false });
+      if (names.code !== plant.code.toUpperCase()) warning = 'PDF lists ' + names.code + '. Check this source before editing.';
+      else {
+        if (!plant.hindi_name) row.hindi_name = names.hindi_name;
+        if (!plant.botanical_name) row.botanical_name = names.botanical_name;
+        if (!(plant.hindi_name || row.hindi_name) || !(plant.botanical_name || row.botanical_name)) warning = 'A name could not be read. Verify it in the PDF.';
+      }
+    } catch (error) {
+      if (error.status === 401) throw error;
+      warning = error.message;
+    }
+    entries.push({ row, warning, existingHindi: plant.hindi_name, existingBotanical: plant.botanical_name });
+  }
+  return entries;
+}
+
+export async function saveStoredPlantNames(entries) {
+  const rows = entries.map(entry => entry.row).filter(row => row.hindi_name.trim() || row.botanical_name.trim());
+  const results = [];
+  for (let index = 0; index < rows.length; index += 25) {
+    results.push(...await api('/admin/plant-names', json('POST', { rows: rows.slice(index, index + 25) })));
+  }
+  return results;
 }
 
 export async function prepareImport(data, onProgress = () => {}) {

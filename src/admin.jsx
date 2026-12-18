@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { api, json, media } from './api.js';
-import { importPlants, prepareImport } from './bulk-import.js';
+import { importPlants, prepareImport, readStoredPlantNames, saveStoredPlantNames } from './bulk-import.js';
 
 const sections = {
   plants: 'Plant collection',
@@ -20,14 +20,45 @@ function ImportPhoto({ photo, name }) {
 }
 
 function PlantForm({ plant, submit, close, busy }) {
+  const form = React.useRef(null);
+  const [reading, setReading] = useState(false);
+  const [pdfStatus, setPdfStatus] = useState('');
+
+  async function readPdf() {
+    const fields = form.current.elements;
+    const file = fields.pdf.files[0];
+    if (!file) { setPdfStatus('Choose a plant PDF first.'); return; }
+    setReading(true);
+    setPdfStatus('');
+    try {
+      const { extractPlantPdf } = await import('./plant-pdf.js');
+      const { code, name, hindi_name, botanical_name, photo } = await extractPlantPdf(file);
+      for (const [field, value] of Object.entries({ code, name, hindi_name, botanical_name })) {
+        if (value) fields[field].value = value;
+      }
+      const transfer = new DataTransfer();
+      transfer.items.add(new File([photo], code + '.jpg', { type: 'image/jpeg' }));
+      fields.image.files = transfer.files;
+      setPdfStatus('PDF details loaded. Review the names and image before saving.');
+    } catch (error) {
+      setPdfStatus(error.message);
+    } finally {
+      setReading(false);
+    }
+  }
+
   return (
-    <form id="plant-form" onSubmit={submit(data => api('/admin/plants' + (plant ? '/' + plant.id : ''), {
+    <form ref={form} id="plant-form" onSubmit={reading ? event => event.preventDefault() : submit(data => api('/admin/plants' + (plant ? '/' + plant.id : ''), {
       method: plant ? 'PUT' : 'POST', body: data,
     }), { message: plant ? 'Plant updated.' : 'Plant added.', onSuccess: close })}>
       <h2>{plant ? 'Edit ' + plant.code : 'Add a plant'}</h2>
       <div className="form-grid">
-        <label>Permanent plant ID<input name="code" defaultValue={plant?.code} placeholder="MB001" maxLength={40} pattern="[A-Za-z0-9_\-]{1,40}" readOnly={!!plant} required /></label>
-        <label>Plant name<input name="name" defaultValue={plant?.name} maxLength={255} required /></label>
+        <label>Plant ID<input name="code" defaultValue={plant?.code} placeholder="MB001" maxLength={40} pattern="[A-Za-z0-9_\-]{1,40}" required />
+          {plant && <small>Editing the ID keeps the printed QR link.</small>}
+        </label>
+        <label>English name<input name="name" defaultValue={plant?.name} maxLength={255} required /></label>
+        <label>Hindi name<input name="hindi_name" lang="hi" defaultValue={plant?.hindi_name || ''} maxLength={255} /></label>
+        <label>Botanical name<input name="botanical_name" defaultValue={plant?.botanical_name || ''} maxLength={255} /></label>
         <label>{plant ? 'Replace photo (optional)' : 'Plant photo'}
           <input name="image" type="file" accept="image/jpeg,image/png,image/webp" required={!plant} />
           <small>JPG, PNG or WebP</small>
@@ -43,9 +74,11 @@ function PlantForm({ plant, submit, close, busy }) {
           <option value="true">Published</option><option value="false">Archived</option>
         </select></label>}
       </div>
+      {pdfStatus && <p role="status">{pdfStatus}</p>}
       <div className="admin-actions">
-        <button disabled={busy}>{busy ? 'Saving…' : 'Save plant'}</button>
-        <button className="outline" type="button" disabled={busy} onClick={close}>Cancel</button>
+        <button className="outline" type="button" disabled={busy || reading} onClick={readPdf}>{reading ? 'Reading PDF…' : 'Fill from PDF'}</button>
+        <button disabled={busy || reading}>{busy ? 'Saving…' : 'Save plant'}</button>
+        <button className="outline" type="button" disabled={busy || reading} onClick={close}>Cancel</button>
       </div>
     </form>
   );
@@ -54,7 +87,7 @@ function PlantForm({ plant, submit, close, busy }) {
 function PlantTable({ rows, edit }) {
   const [search, setSearch] = useState('');
   const filter = search.trim().toLowerCase();
-  const matches = rows.filter(plant => (plant.code + ' ' + plant.name).toLowerCase().includes(filter));
+  const matches = rows.filter(plant => [plant.code, plant.name, plant.hindi_name, plant.botanical_name].join(' ').toLowerCase().includes(filter));
 
   return (
     <>
@@ -66,7 +99,7 @@ function PlantTable({ rows, edit }) {
             <tbody>
               {matches.map(plant => (
                 <tr key={plant.id}>
-                  <td>{plant.code}</td><td>{plant.name}</td>
+                  <td>{plant.code}</td><td>{plant.name}{plant.hindi_name && <div lang="hi">{plant.hindi_name}</div>}{plant.botanical_name && <i>{plant.botanical_name}</i>}</td>
                   <td><span className={'plant-status' + (plant.active ? ' published' : '')}>{plant.active ? 'Published' : 'Archived'}</span></td>
                   <td className="table-actions">
                     <button onClick={() => edit(plant)}>Edit</button>
@@ -95,6 +128,8 @@ export default function Admin({ brand }) {
   const [editor, setEditor] = useState(null);
   const [importProgress, setImportProgress] = useState('');
   const [importReview, setImportReview] = useState(null);
+  const [nameReview, setNameReview] = useState(null);
+  const [nameProgress, setNameProgress] = useState('');
 
   async function refresh({ initial = false } = {}) {
     try {
@@ -175,6 +210,15 @@ export default function Admin({ brand }) {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
+  function changeReview(setReview, index, field, value) {
+    setReview(review => ({
+      ...review,
+      entries: review.entries.map((entry, position) => position === index
+        ? { ...entry, row: { ...entry.row, [field]: value } }
+        : entry),
+    }));
+  }
+
   if (!rows) {
     return (
       <main className="login">
@@ -221,6 +265,44 @@ export default function Admin({ brand }) {
           )}
           {tab === 'import' && (
             <>
+              <form onSubmit={submit(async () => {
+                setNameReview(null);
+                try {
+                  const entries = await readStoredPlantNames(rows.filter(plant => !plant.hindi_name || !plant.botanical_name),
+                    (current, total) => setNameProgress('Reading stored PDF ' + current + ' of ' + total + '.'));
+                  return { entries };
+                } finally {
+                  setNameProgress('');
+                }
+              }, { onSuccess: setNameReview, reload: false })}>
+                <h2>Fill missing names from stored PDFs</h2>
+                <p>Read page two of the saved guides and review the proposed Hindi and botanical names before saving.</p>
+                {nameProgress && <p role="status">{nameProgress}</p>}
+                <button disabled={busy || !rows.some(plant => !plant.hindi_name || !plant.botanical_name)}>Read stored PDFs</button>
+              </form>
+              {nameReview && <form onSubmit={submit(() => saveStoredPlantNames(nameReview.entries), {
+                onSuccess: () => setNameReview(null),
+                message: results => {
+                  const updated = results.filter(result => result.status === 'updated').length;
+                  return updated + (updated === 1 ? ' plant updated.' : ' plants updated.');
+                },
+              })}>
+                <h2>Review names from stored PDFs</h2>
+                <div className="tablewrap import-review"><table>
+                  <thead><tr><th scope="col">Plant</th><th scope="col">Hindi name</th><th scope="col">Botanical name</th><th scope="col">Source</th></tr></thead>
+                  <tbody>{nameReview.entries.map(({ row, existingHindi, existingBotanical, warning }, index) => (
+                    <tr key={row.id}>
+                      <td>{row.code}<br />{row.name}</td>
+                      <td><input lang="hi" aria-label={'Hindi name for ' + row.code} value={existingHindi || row.hindi_name}
+                        maxLength={255} disabled={busy || Boolean(existingHindi)} onChange={event => changeReview(setNameReview, index, 'hindi_name', event.target.value)} /></td>
+                      <td><input aria-label={'Botanical name for ' + row.code} value={existingBotanical || row.botanical_name}
+                        maxLength={255} disabled={busy || Boolean(existingBotanical)} onChange={event => changeReview(setNameReview, index, 'botanical_name', event.target.value)} /></td>
+                      <td><a href={'/api/admin/plants/' + row.id + '/pdf'} target="_blank" rel="noreferrer">Open PDF</a>{warning && <p>{warning}</p>}</td>
+                    </tr>
+                  ))}</tbody>
+                </table></div>
+                <button disabled={busy || !nameReview.entries.some(({ row }) => row.hindi_name.trim() || row.botanical_name.trim())}>Save reviewed names</button>
+              </form>}
               <form onChange={() => setImportReview(null)} onSubmit={submit(async data => {
                 setImportProgress('Opening the selected files…');
                 try {
@@ -229,7 +311,7 @@ export default function Admin({ brand }) {
                   setImportProgress('');
                 }
               }, { onSuccess: setImportReview, reload: false })}>
-                <p>Upload plant PDFs or a ZIP of PDFs. The importer reads the ID and name printed on page two and uses the first gallery photo as the display image.</p>
+                <p>Upload plant PDFs or a ZIP of PDFs. Page two supplies the ID, English, Hindi and botanical names, and the first gallery photo.</p>
                 <div className="form-grid">
                   <label>PDFs ZIP<input type="file" name="pdfZip" accept=".zip" disabled={busy} /></label>
                   <label>Individual PDFs<input type="file" name="files" accept=".pdf" multiple disabled={busy} /></label>
@@ -257,24 +339,19 @@ export default function Admin({ brand }) {
                 message: report => report.filter(row => row.status === 'imported').length + ' of ' + report.length + ' rows imported. See the downloaded report for details.',
               })}>
                 <h2>Review plant names</h2>
-                <p>Edit any display name below. Existing plant IDs are skipped.</p>
+                <p>Review the names against each PDF. Existing plant IDs are skipped.</p>
                 <div className="tablewrap import-review">
                   <table>
-                    <thead><tr><th scope="col">Plant ID</th><th scope="col">Display name</th><th scope="col">Files and preview</th></tr></thead>
+                    <thead><tr><th scope="col">Plant ID</th><th scope="col">English name</th><th scope="col">Hindi name</th><th scope="col">Botanical name</th><th scope="col">Files and preview</th></tr></thead>
                     <tbody>
                       {importReview.entries.map(({ row, status, preview }, index) => (
                         <tr key={index}>
                           <td>{row.code}</td>
-                          <td><input aria-label={'Display name for ' + row.code} value={row.name} disabled={busy || Boolean(status)}
-                            required maxLength={255} pattern=".*\S.*" onChange={event => {
-                              const name = event.target.value;
-                              setImportReview(review => ({
-                                ...review,
-                                entries: review.entries.map((entry, position) => position === index
-                                  ? { ...entry, row: { ...entry.row, name } }
-                                  : entry),
-                              }));
-                            }} /></td>
+                          {Object.entries({ name: 'English', hindi_name: 'Hindi', botanical_name: 'Botanical' }).map(([field, label]) => (
+                            <td key={field}><input aria-label={label + ' name for ' + row.code} value={row[field] || ''} disabled={busy || Boolean(status)}
+                              lang={field === 'hindi_name' ? 'hi' : undefined} required={field === 'name'} maxLength={255}
+                              onChange={event => changeReview(setImportReview, index, field, event.target.value)} /></td>
+                          ))}
                           <td>
                             {preview && <ImportPhoto photo={preview} name={row.name} />}
                             {!preview && !status && <span>{row.image}</span>}

@@ -6,6 +6,7 @@ import rateLimit from 'express-rate-limit';
 import archiver from 'archiver';
 import { parse } from 'csv-parse/sync';
 import { randomBytes, createHash } from 'node:crypto';
+import { createRequire } from 'node:module';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { db } from './db.js';
@@ -114,10 +115,11 @@ app.get('/api/plants', async (req, res) => {
   const page = Math.min(100000, Math.max(1, parseInt(req.query.page, 10) || 1));
   const search = '%' + String(req.query.q || '').slice(0, 100) + '%';
   const featured = req.query.featured === '1' ? ' AND featured=1' : '';
-  const where = 'active=1 AND (name LIKE ? OR code LIKE ?)' + featured;
+  const where = 'active=1 AND (name LIKE ? OR code LIKE ? OR hindi_name LIKE ? OR botanical_name LIKE ?)' + featured;
+  const terms = [search, search, search, search];
   const [items, totals] = await Promise.all([
-    query(`SELECT code,name,image_key FROM plants WHERE ${where} ORDER BY code LIMIT 24 OFFSET ${(page - 1) * 24}`, [search, search]),
-    query(`SELECT COUNT(*) total FROM plants WHERE ${where}`, [search, search]),
+    query(`SELECT code,name,hindi_name,botanical_name,image_key FROM plants WHERE ${where} ORDER BY code LIMIT 24 OFFSET ${(page - 1) * 24}`, terms),
+    query(`SELECT COUNT(*) total FROM plants WHERE ${where}`, terms),
   ]);
   res.json({ items, total: totals[0].total });
 });
@@ -138,9 +140,13 @@ app.get('/api/qr/:token/pdf', async (req, res, next) => {
   if (!/^[a-f0-9]{48}$/.test(req.params.token)) return fail(res, 'Plant not available', 404);
   const [plant] = await query('SELECT pdf_key FROM plants WHERE token=? AND active=1', [req.params.token]);
   if (!plant) return fail(res, 'Plant not available', 404);
-  const key = path.basename(plant.pdf_key);
+  await sendPlantPdf(plant.pdf_key, res, next);
+});
+
+async function sendPlantPdf(pdfKey, res, next) {
+  const key = path.basename(pdfKey);
   await storage.recoverFile('private', key);
-  res.type('pdf').sendFile(key, { root: privateFiles, cacheControl: false }, error => {
+  res.set('Content-Disposition', 'inline').type('pdf').sendFile(key, { root: privateFiles, cacheControl: false }, error => {
     if (!error) return;
     if (error.status === 404 && !res.headersSent) {
       res.removeHeader('Content-Type');
@@ -148,7 +154,7 @@ app.get('/api/qr/:token/pdf', async (req, res, next) => {
     }
     next(error);
   });
-});
+}
 
 const upload = multer({ dest: staging, limits: { fileSize: 100 * 1024 * 1024, files: 2 } });
 const plantUpload = upload.fields([{ name: 'image', maxCount: 1 }, { name: 'pdf', maxCount: 1 }]);
@@ -219,34 +225,73 @@ function plantFields(body) {
   const name = String(body?.name || '').trim();
   if (!/^[A-Za-z0-9_-]{1,40}$/.test(code)) throw invalid('Enter a plant ID of 1–40 letters, numbers, hyphens or underscores.');
   if (!name || name.length > 255) throw invalid('Enter a plant name of 1–255 characters.');
-  return [code, name];
+  return [code, name, ...plantNames(body)];
+}
+
+function plantNames(body) {
+  const hindi = String(body?.hindi_name ?? '').trim();
+  const botanical = String(body?.botanical_name ?? '').trim();
+  if (hindi.length > 255 || botanical.length > 255) throw invalid('Hindi and botanical names must be 255 characters or fewer.');
+  return [hindi || null, botanical || null];
 }
 
 app.use('/api/admin', auth);
 
+app.get('/api/admin/ocr/hin.traineddata.gz', (req, res) => {
+  const model = createRequire(import.meta.url).resolve('@tesseract.js-data/hin/4.0.0_best_int/hin.traineddata.gz');
+  res.type('application/gzip').sendFile(model);
+});
+
 app.get('/api/admin/plants', async (req, res) => res.json(await query('SELECT * FROM plants ORDER BY code')));
+
+app.get('/api/admin/plants/:id/pdf', async (req, res, next) => {
+  const [plant] = await query('SELECT pdf_key FROM plants WHERE id=?', [req.params.id]);
+  if (!plant) return fail(res, 'Plant not found', 404);
+  await sendPlantPdf(plant.pdf_key, res, next);
+});
+
+app.post('/api/admin/plant-names', async (req, res) => {
+  const rows = req.body?.rows;
+  if (!Array.isArray(rows) || !rows.length || rows.length > 25) return fail(res, 'Send between 1 and 25 plant rows.');
+  const records = rows.map(row => {
+    if (!/^\d+$/.test(String(row?.id)) || !/^[a-f0-9]{48}\.pdf$/.test(row?.pdf_key)) throw invalid('A plant or source PDF reference is invalid.');
+    return { id: row.id, pdfKey: row.pdf_key, names: plantNames(row) };
+  });
+  const results = [];
+  for (const { id, pdfKey, names: [hindi, botanical] } of records) {
+    const result = await query(`UPDATE plants
+      SET hindi_name=COALESCE(NULLIF(hindi_name,''),?), botanical_name=COALESCE(NULLIF(botanical_name,''),?)
+      WHERE id=? AND pdf_key=? AND ((COALESCE(hindi_name,'')='' AND ? IS NOT NULL)
+        OR (COALESCE(botanical_name,'')='' AND ? IS NOT NULL))`,
+    [hindi, botanical, id, pdfKey, hindi, botanical]);
+    results.push({ id, status: result.affectedRows ? 'updated' : 'skipped' });
+  }
+  res.json(results);
+});
 
 app.post('/api/admin/plants', plantUpload, async (req, res) => {
   await withUploads(req, async (keep, write) => {
-    const [code, name] = plantFields(req.body);
+    const [code, name, hindi, botanical] = plantFields(req.body);
     const image = await keep(req.files?.image?.[0], 'image');
     const pdf = await keep(req.files?.pdf?.[0], 'pdf');
-    await write('INSERT INTO plants(code,name,token,image_key,pdf_key,featured) VALUES(?,?,?,?,?,?)',
-      [code, name, randomToken(), image, pdf, req.body.featured === 'true']);
+    await write('INSERT INTO plants(code,name,hindi_name,botanical_name,token,image_key,pdf_key,featured) VALUES(?,?,?,?,?,?,?,?)',
+      [code, name, hindi, botanical, randomToken(), image, pdf, req.body.featured === 'true']);
   });
   res.json({ ok: true });
 });
 
 app.put('/api/admin/plants/:id', plantUpload, async (req, res) => {
   const found = await withUploads(req, async (keep, write) => {
-    const [plant] = await query('SELECT id FROM plants WHERE id=?', [req.params.id]);
+    const [plant] = await query('SELECT id,code,hindi_name,botanical_name FROM plants WHERE id=?', [req.params.id]);
     if (!plant) return false;
-    const name = String(req.body?.name || '').trim();
-    if (!name || name.length > 255) throw invalid('Enter a plant name of 1–255 characters.');
+    const [code, name, hindi, botanical] = plantFields({ ...plant, ...req.body });
     const image = req.files?.image ? await keep(req.files.image[0], 'image') : null;
     const pdf = req.files?.pdf ? await keep(req.files.pdf[0], 'pdf') : null;
-    await write('UPDATE plants SET name=?,image_key=COALESCE(?,image_key),pdf_key=COALESCE(?,pdf_key),featured=?,active=? WHERE id=?',
-      [name, image, pdf, req.body.featured === 'true', req.body.active === 'true', plant.id]);
+    await write(`UPDATE plants SET code=COALESCE(?,code),name=?,hindi_name=IF(?,?,hindi_name),
+      botanical_name=IF(?,?,botanical_name),image_key=COALESCE(?,image_key),pdf_key=COALESCE(?,pdf_key),
+      featured=?,active=? WHERE id=?`,
+    [Object.hasOwn(req.body, 'code') ? code : null, name, Object.hasOwn(req.body, 'hindi_name'), hindi,
+      Object.hasOwn(req.body, 'botanical_name'), botanical, image, pdf, req.body.featured === 'true', req.body.active === 'true', plant.id]);
     return true;
   });
   if (!found) return fail(res, 'Plant not found', 404);
@@ -368,14 +413,15 @@ app.post('/api/admin/import', (req, res, next) => {
     for (const row of rows) {
       const files = {};
       try {
-        const [code, name] = plantFields(row);
+        const [code, name, hindi, botanical] = plantFields(row);
         if ((await query('SELECT id FROM plants WHERE code=?', [code])).length) throw invalid('Duplicate code');
         await withUploads({ files }, async (keep, write) => {
           files.image = await fetchAsset(row.image, code, 'image');
           const image = await keep(files.image, 'image');
           files.pdf = await fetchAsset(row.pdf, code, 'pdf');
           const pdf = await keep(files.pdf, 'pdf');
-          await write('INSERT INTO plants(code,name,token,image_key,pdf_key) VALUES(?,?,?,?,?)', [code, name, randomToken(), image, pdf]);
+          await write('INSERT INTO plants(code,name,hindi_name,botanical_name,token,image_key,pdf_key) VALUES(?,?,?,?,?,?,?)',
+            [code, name, hindi, botanical, randomToken(), image, pdf]);
         });
         results.push({ code, status: 'imported' });
       } catch (error) {
@@ -417,6 +463,10 @@ app.delete('/api/admin/gallery/:id', async (req, res) => {
 app.use('/p', (req, res, next) => {
   res.set({ 'X-Robots-Tag': 'noindex, nofollow', 'Cache-Control': 'no-store' });
   next();
+});
+app.get('/p/:token', (req, res) => {
+  if (!/^[a-f0-9]{48}$/.test(req.params.token)) return fail(res, 'Plant not available', 404);
+  res.redirect('/api/qr/' + req.params.token + '/pdf');
 });
 app.use('/api', (req, res) => fail(res, 'Not found', 404));
 app.use('/assets', express.static(path.resolve('dist/assets'), { maxAge: '1y', immutable: true, fallthrough: false }));

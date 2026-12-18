@@ -21,7 +21,9 @@ Use **Website content** to update the homepage introduction and About text. Use 
 
 ## Update an existing deployment
 
-Build and deploy the updated app using the existing database, production `BASE_URL` and persistent `STORAGE_DIR`. This update requires no SQL migration. Keep the current database and uploaded files when deploying so every existing label resolves at the same address.
+Apply `migrations/001-plant-names.sql` once to the existing database before deploying this release. Fresh installations use `schema.sql`, which already includes the two columns. Deploy with the existing production `BASE_URL` and persistent `STORAGE_DIR` so printed QR labels continue to resolve. The scan URL now opens the stored PDF directly.
+
+After deployment, open **Admin → Bulk import → Read stored PDFs** to recover missing Hindi and botanical names from the saved guides. Check the proposals against their PDFs and save the reviewed names. Existing values are protected during backfill. Edit any of the five card fields under **Plant collection → Edit**. Use **Fill from PDF** to populate a form from a new or replacement poster.
 
 ### Restore missing uploads after a Hostinger redeployment
 
