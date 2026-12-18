@@ -267,8 +267,13 @@ body:has(.mobile-drawer[open]) { overflow: hidden; }
 .drawer-content nav a span { font-size: 1.4rem; color: var(--green); }
 
 .premium-hero {
+  --hero-photo: url('/brand/garden-dawn.webp');
   color: #fbf7ed;
-  background: radial-gradient(ellipse at 88% 5%, #386044 0, transparent 45%), linear-gradient(112deg, #132b20, #1b3e2d);
+  background-color: #132b20;
+  background-image: linear-gradient(0deg, #10281eee, transparent 44%),
+    linear-gradient(100deg, #0c2419f7 7%, #102a20dc 42%, #17372569 82%), var(--hero-photo);
+  background-position: center, center, 62% 54%;
+  background-size: cover;
   border-bottom: 1px solid var(--line);
   padding-inline: var(--gutter);
 }
@@ -401,25 +406,56 @@ body:has(.mobile-drawer[open]) { overflow: hidden; }
   border: 1px solid #dce3d4;
   background: var(--surface);
 }
-.plant-photo { overflow: hidden; background: var(--sage); }
+.plant {
+  --plant-paper: #e4eccd;
+  --plant-accent: #43622f;
+  color: #202c22;
+  display: flex;
+  flex-direction: column;
+  border-color: color-mix(in srgb, var(--plant-accent) 24%, transparent);
+  border-radius: 10px 10px 10px 28px;
+  background: var(--plant-paper);
+  box-shadow: 0 5px 16px #2535260c;
+  transition: box-shadow .2s ease;
+}
+.plant:nth-child(6n + 2) { --plant-paper: #dcebf3; --plant-accent: #29536d; }
+.plant:nth-child(6n + 3) { --plant-paper: #f6e8be; --plant-accent: #73501b; }
+.plant:nth-child(6n + 4) { --plant-paper: #eee1f1; --plant-accent: #6e4174; }
+.plant:nth-child(6n + 5) { --plant-paper: #f7dfd9; --plant-accent: #873d48; }
+.plant:nth-child(6n) { --plant-paper: #d5e9dd; --plant-accent: #32634c; }
+.plant:hover { box-shadow: 0 10px 20px #2535261f; }
+.plant-photo { position: relative; overflow: hidden; background: var(--sage); }
 .plant-photo img, .facility img {
   width: 100%;
   aspect-ratio: 5 / 4;
   object-fit: cover;
   display: block;
 }
-.plant > div:not(.plant-photo) { padding: 1rem 1.15rem 1.25rem; }
-.plant small {
-  display: inline-block;
-  color: var(--muted);
-  font-weight: 650;
+.plant-id {
+  position: absolute;
+  right: .6rem;
+  bottom: .6rem;
+  max-width: calc(100% - 1.2rem);
+  color: var(--plant-accent);
+  background: var(--plant-paper);
+  border-radius: 5px;
+  padding: .24rem .48rem;
+  font-weight: 750;
   font-size: .71rem;
   letter-spacing: .045em;
+  overflow-wrap: anywhere;
 }
-.plant-specimen p { margin: .3rem 0 0; line-height: 1.4; overflow-wrap: anywhere; }
-.plant-hindi { font-size: .95rem; font-weight: 600; color: #365847; }
-.plant-botanical { font: 400 .94rem/1.4 var(--serif); color: #55685d; }
-.plant h3 { margin-top: .3rem; overflow-wrap: anywhere; font: 600 clamp(1rem, 1.5vw, 1.3rem)/1.25 var(--serif); }
+.plant-specimen { display: flex; flex: 1; flex-direction: column; gap: .35rem; padding: .9rem 1rem 1.05rem; }
+.plant-specimen p { margin: 0; overflow-wrap: anywhere; }
+.plant h3 { margin: 0; overflow-wrap: anywhere; font: 600 clamp(1rem, 1.6vw, 1.4rem)/1.18 var(--serif); }
+.plant-hindi { font-size: .94rem; font-weight: 650; color: var(--plant-accent); }
+.plant-specimen .plant-botanical {
+  margin-top: auto;
+  padding-top: .55rem;
+  border-top: 1px solid color-mix(in srgb, var(--plant-accent) 25%, transparent);
+  color: var(--plant-accent);
+  font: 550 .8rem/1.4 "Plus Jakarta Sans Variable", system-ui, sans-serif;
+}
 
 .empty {
   border: 1px dashed #b8cbb3;
@@ -596,6 +632,10 @@ input:focus, textarea:focus, select:focus {
 .journey-year { display: block; font: 500 clamp(3.75rem, 9vw, 8rem)/.85 var(--serif); color: #e7d4a3; margin-bottom: .26em; }
 .journey-narrative h3 { max-width: 22ch; font: 600 clamp(1.65rem, 3vw, 2.8rem)/1.05 var(--serif); }
 .journey-narrative p { color: #dce5d7; max-width: 49ch; }
+.journey-family { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 1rem; margin: 1.4rem 0 0; padding: 0; list-style: none; }
+.journey-family li { display: flex; align-items: center; gap: .65rem; min-width: 0; font-size: .78rem; }
+.journey-family img { width: 44px; height: 54px; border-radius: 50%; object-fit: cover; object-position: center 24%; flex: none; }
+.journey-family span { display: block; color: #dce5d7; line-height: 1.4; }
 
 .facility-grid {
   display: grid;
@@ -747,6 +787,15 @@ tbody tr:hover { background: #f7f9f4; }
 td a { text-decoration: underline; text-underline-offset: 3px; }
 td button { min-height: 34px; padding: .4rem .7rem; font-size: .82rem; }
 .table-actions > * { margin-right: .75rem; }
+.plant-delete-actions { margin-block: .8rem; }
+.tablewrap input[type="checkbox"] { width: 1.15rem; height: 1.15rem; accent-color: #245442; }
+button.danger-outline { color: #902f26; border-color: #d9a7a0; background: #fffaf8; }
+button.danger-button, button.danger-outline:hover:not(:disabled) { color: white; background: #902f26; }
+.plant-delete-confirm { position: fixed; inset: 0; margin: auto; width: min(calc(100% - 2rem), 32rem); padding: 1.5rem; border: 1px solid #d9a7a0; border-radius: 14px; background: #fffaf8; color: var(--ink); }
+.plant-delete-confirm::backdrop { background: #18241ba3; }
+.plant-delete-confirm h2 { margin: 0; font-size: 1.5rem; }
+.plant-delete-confirm .admin-actions { margin-top: 1rem; }
+.story-band .story-invitation { margin-top: .5rem; font-weight: 700; }
 .import-review td:last-child { white-space: normal; overflow-wrap: anywhere; }
 .import-review td span { display: block; }
 .import-photo { width: 84px; height: 64px; object-fit: cover; border-radius: 8px; margin-bottom: .35rem; }
@@ -815,6 +864,11 @@ td button { min-height: 34px; padding: .4rem .7rem; font-size: .82rem; }
 }
 
 @media (max-width: 800px) {
+  .premium-hero {
+    --hero-photo: url('/brand/garden-dawn-mobile.webp');
+    background-image: linear-gradient(180deg, #0e271be8 2%, #1737289e 57%, #10281ef2 100%), var(--hero-photo);
+    background-position: center, 62% top;
+  }
   .journey-feature { grid-template-columns: 1fr; border-radius: 8px 40px 8px 40px; }
   .journey-feature .journey-portrait { height: auto; aspect-ratio: 16 / 10; }
   .journey-feature .journey-portrait { object-position: center 18%; }
@@ -878,9 +932,8 @@ td button { min-height: 34px; padding: .4rem .7rem; font-size: .82rem; }
   .section-head .btn { margin-top: .3rem; }
   .featured-section .section-head { gap: .55rem; margin-bottom: .9rem; }
   .featured-section .plants { margin-top: 0; }
-  .plant > div:not(.plant-photo) { padding: .55rem .65rem .75rem; }
+  .plant-specimen { padding: .65rem .65rem .78rem; }
   .plant h3 { font-size: .98rem; }
-  .plant small { max-width: 100%; overflow-wrap: anywhere; }
   .form-grid { grid-template-columns: minmax(0, 1fr); }
   .about-hero { padding-block: 2rem; gap: 1.25rem; }
   .about-hero h1, .catalog h1 { font-size: clamp(2rem, 8vw, 3rem); }

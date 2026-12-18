@@ -84,25 +84,94 @@ function PlantForm({ plant, submit, close, busy }) {
   );
 }
 
-function PlantTable({ rows, edit }) {
+function PlantTable({ rows, edit, busy, error, onDelete }) {
   const [search, setSearch] = useState('');
+  const [selected, setSelected] = useState(new Set());
+  const [pending, setPending] = useState(null);
+  const [confirmation, setConfirmation] = useState('');
+  const deletionDialog = React.useRef(null);
   const filter = search.trim().toLowerCase();
   const matches = rows.filter(plant => [plant.code, plant.name, plant.hindi_name, plant.botanical_name].join(' ').toLowerCase().includes(filter));
+  const selectedIds = rows.map(plant => String(plant.id)).filter(id => selected.has(id));
+  const allVisible = matches.length > 0 && matches.every(plant => selected.has(String(plant.id)));
+  const someVisible = matches.some(plant => selected.has(String(plant.id)));
+
+  useEffect(() => {
+    if (pending) deletionDialog.current?.showModal();
+  }, [pending]);
+
+  function toggle(ids, checked) {
+    setSelected(previous => {
+      const next = new Set(previous);
+      for (const id of ids) {
+        if (checked) next.add(id);
+        else next.delete(id);
+      }
+      return next;
+    });
+  }
+
+  function confirmDelete(request, description) {
+    setPending({ request, description });
+    setConfirmation('');
+  }
 
   return (
     <>
       <label className="search">Search plant records<input type="search" value={search} onChange={event => setSearch(event.target.value)} /></label>
+      {rows.length > 0 && (
+        <div className="admin-actions plant-delete-actions">
+          <button type="button" className="danger-outline" disabled={busy || !selectedIds.length}
+            onClick={() => confirmDelete({ scope: 'selected', ids: selectedIds }, selectedIds.length + ' selected plants')}>
+            Delete selected{selectedIds.length ? ' (' + selectedIds.length + ')' : ''}
+          </button>
+          <button type="button" className="danger-outline" disabled={busy} onClick={() => {
+            const throughId = rows.reduce((max, plant) => BigInt(plant.id) > max ? BigInt(plant.id) : max, 0n).toString();
+            confirmDelete({ scope: 'all', throughId }, 'all ' + rows.length + ' plant records');
+          }}>Delete all plants</button>
+        </div>
+      )}
+      {pending && (
+        <dialog ref={deletionDialog} className="plant-delete-confirm" aria-labelledby="plant-delete-title"
+          onClose={() => setPending(null)} onCancel={event => { if (busy) event.preventDefault(); }}>
+          <h2 id="plant-delete-title">Delete {pending.description}?</h2>
+          <p>This permanently removes the records. Their printed QR links will stop opening the guides.</p>
+          {error && <p className="error" role="alert">{error}</p>}
+          {pending.request.scope === 'all' && (
+            <label>Type DELETE ALL to confirm
+              <input value={confirmation} disabled={busy} onChange={event => setConfirmation(event.target.value)} autoComplete="off" />
+            </label>
+          )}
+          <div className="admin-actions">
+            <button type="button" className="outline" disabled={busy} autoFocus onClick={() => deletionDialog.current?.close()}>Cancel</button>
+            <button type="button" className="danger-button"
+              disabled={busy || (pending.request.scope === 'all' && confirmation !== 'DELETE ALL')}
+              onClick={() => onDelete({ ...pending.request, confirmation }, () => {
+                setPending(null);
+                if (pending.request.scope === 'all') setSelected(new Set());
+                else toggle(pending.request.ids, false);
+              })}>Confirm deletion</button>
+          </div>
+        </dialog>
+      )}
       {matches.length === 0 ? <p>{filter ? 'No matching records.' : 'Add a plant to create its QR label.'}</p> : (
         <div className="tablewrap">
           <table>
-            <thead><tr><th scope="col">ID</th><th scope="col">Name</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
+            <thead><tr><th scope="col"><input type="checkbox" aria-label="Select all visible plants" checked={allVisible} disabled={busy}
+              ref={input => { if (input) input.indeterminate = someVisible && !allVisible; }}
+              onChange={event => toggle(matches.map(plant => String(plant.id)), event.target.checked)} /></th>
+              <th scope="col">ID</th><th scope="col">Name</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
             <tbody>
               {matches.map(plant => (
                 <tr key={plant.id}>
+                  <td><input type="checkbox" aria-label={'Select ' + plant.code} checked={selected.has(String(plant.id))}
+                    disabled={busy} onChange={event => toggle([String(plant.id)], event.target.checked)} /></td>
                   <td>{plant.code}</td><td>{plant.name}{plant.hindi_name && <div lang="hi">{plant.hindi_name}</div>}{plant.botanical_name && <i>{plant.botanical_name}</i>}</td>
                   <td><span className={'plant-status' + (plant.active ? ' published' : '')}>{plant.active ? 'Published' : 'Archived'}</span></td>
                   <td className="table-actions">
-                    <button onClick={() => edit(plant)}>Edit</button>
+                    <button disabled={busy} onClick={() => edit(plant)}>Edit</button>
+                    <button type="button" className="danger-outline" disabled={busy}
+                      onClick={() => confirmDelete({ scope: 'selected', ids: [String(plant.id)] }, plant.code)}>Delete</button>
                     <a href={'/api/admin/qr/' + plant.id}>Download SVG</a>
                     <a href={'/api/admin/qr/' + plant.id + '/pdf'}>Download QR PDF</a>
                     {plant.active && <a href={'/p/' + plant.token} target="_blank" rel="noreferrer">Preview guide ↗</a>}
@@ -260,7 +329,13 @@ export default function Admin({ brand }) {
                 {!editor && <button disabled={busy} onClick={() => openEditor(null)}>Add a plant</button>}
               </div>
               {editor && <PlantForm key={editor.plant?.id || 'new'} plant={editor.plant} submit={submit} close={() => setEditor(null)} busy={busy} />}
-              <PlantTable rows={rows} edit={plant => { if (!busy) openEditor(plant); }} />
+              <PlantTable rows={rows} busy={busy} error={error} edit={openEditor} onDelete={(request, done) => run(
+                () => api('/admin/plants/delete', json('POST', request)),
+                {
+                  onSuccess: () => { setEditor(null); setNameReview(null); done(); },
+                  message: ({ deleted }) => deleted === 1 ? '1 plant deleted.' : deleted + ' plants deleted.',
+                },
+              )} />
             </>
           )}
           {tab === 'import' && (

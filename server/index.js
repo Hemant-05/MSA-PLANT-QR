@@ -254,6 +254,23 @@ app.get('/api/admin/ocr/hin.traineddata.gz', (req, res) => {
 
 app.get('/api/admin/plants', async (req, res) => res.json(await query('SELECT * FROM plants ORDER BY code')));
 
+app.post('/api/admin/plants/delete', async (req, res) => {
+  const { scope, ids, throughId, confirmation } = req.body ?? {};
+  const validId = id => typeof id === 'string' && /^[1-9]\d{0,19}$/.test(id) && BigInt(id) <= 18446744073709551615n;
+  if (scope === 'all') {
+    if (confirmation !== 'DELETE ALL' || !validId(throughId)) return fail(res, 'Confirm deletion of all plants.');
+    // Keep plants added after the administrator loaded the list.
+    const result = await query('DELETE FROM plants WHERE id <= CAST(? AS UNSIGNED)', [throughId]);
+    return res.json({ deleted: result.affectedRows });
+  }
+  if (scope !== 'selected' || !Array.isArray(ids) || !ids.length || ids.length > 60_000 || !ids.every(validId)) {
+    return fail(res, 'Select valid plants to delete.');
+  }
+  const targets = [...new Set(ids)];
+  const result = await query(`DELETE FROM plants WHERE id IN (${targets.map(() => 'CAST(? AS UNSIGNED)').join(',')})`, targets);
+  res.json({ deleted: result.affectedRows });
+});
+
 app.get('/api/admin/plants/:id/pdf', async (req, res, next) => {
   const [plant] = await query('SELECT pdf_key FROM plants WHERE id=?', [req.params.id]);
   if (!plant) return fail(res, 'Plant not found', 404);

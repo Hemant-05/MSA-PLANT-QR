@@ -17,6 +17,7 @@ const facilities = [
   { id: 'physio', src: '/brand/physio.webp', caption: 'Advanced Physiotherapy Centre' },
   { id: 'entrance', src: '/brand/entrance.webp', caption: 'Ayurvedic manufacturing unit' },
 ];
+const [gardenFacility, hospital, physiotherapy, manufacturing] = facilities;
 const doctors = [
   'Dr. Mrityunjay Tiwari',
   'Dr. Suryansh Mehra',
@@ -104,12 +105,12 @@ function PlantCards({ items, catalog = false }) {
             <img {...imageSource(plant.image_key, cardWidths)}
               sizes="(max-width: 800px) 45vw, 290px"
               loading={catalog && index < 5 ? 'eager' : 'lazy'} decoding="async" alt={plant.name} />
+            <small className="plant-id">{plant.code}</small>
           </div>
           <div className="plant-specimen">
-            <small>{plant.code}</small>
             <h3>{plant.name}</h3>
             {plant.hindi_name && <p className="plant-hindi" lang="hi">{plant.hindi_name}</p>}
-            {plant.botanical_name && <p className="plant-botanical"><i>{plant.botanical_name}</i></p>}
+            {plant.botanical_name && <p className="plant-botanical">{plant.botanical_name}</p>}
           </div>
         </article>
       ))}
@@ -339,17 +340,18 @@ function Home({ introduction, gallery }) {
         </div>
         {error ? <p role="alert" className="notice">{error.message}</p>
           : !featured ? <p className="loading-state" role="status">Loading featured plants…</p>
-          : featured.items.length ? <PlantCards items={featured.items.slice(0, 4)} />
+          : featured.items.length ? <PlantCards items={featured.items.slice(0, 8)} />
           : <div className="empty"><h3>No plants are featured yet</h3><a className="btn outline" href="/plants">Browse all plants</a></div>}
       </section>
       <section className="story-band">
         <div>
           <h2>Discover more with a scan.</h2>
           <p>Each labelled plant has its own QR code and a digital plant guide.</p>
+          <p className="story-invitation">Visit our garden to explore more.</p>
         </div>
         <ol className="scan-steps">
           <li><strong>Scan the plant label</strong><span>Open your phone camera and point it at the QR code.</span></li>
-          <li><strong>Read the plant guide</strong><span>Open the link and select the PDF guide.</span></li>
+          <li><strong>Read the plant guide</strong><span>Open the link to read the PDF guide.</span></li>
         </ol>
       </section>
     </>
@@ -367,6 +369,16 @@ function Journey() {
           <span className="journey-year">1990</span>
           <h3>Vaidya Ganesh Ram Chouhan begins his practice</h3>
           <p>He founded Mahashakti Ayurved so people could understand the ingredients they use and feel comfortable asking questions about their care.</p>
+          <ul className="journey-family">
+            <li>
+              <img loading="lazy" decoding="async" src="/brand/ashish-chouhan.webp" alt="" />
+              <div><strong>Ashish Chouhan</strong><span>Co-Founder</span></div>
+            </li>
+            <li>
+              <img loading="lazy" decoding="async" src="/brand/dr-manish-chouhan.webp" alt="" />
+              <div><strong>Dr. Manish Chouhan</strong><span>Head of Ayurvedic Manufacturing and Formulation</span></div>
+            </li>
+          </ul>
         </div>
       </article>
     </section>
@@ -405,7 +417,7 @@ function About({ about, gallery }) {
       <section className="section about-facilities">
         <h2>Mahashakti facilities</h2>
         <div className="facility-grid">
-          {facilities.map(facility => (
+          {[manufacturing, gardenFacility, hospital, physiotherapy].map(facility => (
             <article className="facility" key={facility.id}>
               <img loading="lazy" decoding="async" src={facility.src} alt="" />
               <h3>{facility.caption}</h3>
