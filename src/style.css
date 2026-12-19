@@ -153,9 +153,6 @@ button:disabled {
   border-bottom: 0;
 }
 .public-header .brand { max-width: 390px; }
-.brand-type { display: grid; gap: .15rem; }
-.brand-type strong { font: 600 1.18rem/1.15 var(--serif); }
-.brand-type small { font-size: .66rem; font-weight: 650; letter-spacing: .14em; text-transform: uppercase; }
 .public-header .brand img { width: clamp(70px, 9vw, 120px); height: 48px; padding: 0; border: 0; background: transparent; }
 .desktop-navigation { display: flex; align-items: center; gap: clamp(.85rem, 2.4vw, 2.2rem); }
 .desktop-navigation a {
@@ -369,6 +366,7 @@ body:has(.mobile-drawer[open]) { overflow: hidden; }
   --gallery-max-height: 420px;
   max-width: calc(var(--gallery-max-height) * 16 / 9 + 2 * var(--gutter));
 }
+.about-gallery + .about-gallery { padding-top: 0; }
 .about-gallery .gallery-frame { aspect-ratio: 16 / 9; max-height: var(--gallery-max-height); }
 
 .section {
@@ -450,12 +448,14 @@ body:has(.mobile-drawer[open]) { overflow: hidden; }
 .plant h3 { margin: 0; overflow-wrap: anywhere; font: 600 clamp(1rem, 1.6vw, 1.4rem)/1.18 var(--serif); }
 .plant-hindi { font-size: .94rem; font-weight: 650; color: var(--plant-accent); }
 .plant-specimen .plant-botanical {
-  margin-top: auto;
+  margin: auto 0 0;
   padding-top: .55rem;
   border-top: 1px solid color-mix(in srgb, var(--plant-accent) 25%, transparent);
   color: var(--plant-accent);
   font: 550 .8rem/1.4 "Plus Jakarta Sans Variable", system-ui, sans-serif;
 }
+.plant-botanical dt { font-size: .72rem; font-weight: 700; margin-bottom: .2rem; }
+.plant-botanical dd { margin: 0; }
 
 .empty {
   border: 1px dashed #b8cbb3;
@@ -870,8 +870,7 @@ button.danger-button, button.danger-outline:hover:not(:disabled) { color: white;
     background-position: center, 62% top;
   }
   .journey-feature { grid-template-columns: 1fr; border-radius: 8px 40px 8px 40px; }
-  .journey-feature .journey-portrait { height: auto; aspect-ratio: 16 / 10; }
-  .journey-feature .journey-portrait { object-position: center 18%; }
+  .journey-feature .journey-portrait { height: auto; object-fit: contain; }
   .hero-visual .gallery-frame { border-radius: 10px 36px 10px 24px; }
   .hero-layout, .about-hero, .story-band, .about-details { grid-template-columns: minmax(0, 1fr); }
   .hero-layout { max-width: 620px; padding-block: 2.8rem 2rem; gap: 2rem; }
@@ -906,8 +905,6 @@ button.danger-button, button.danger-outline:hover:not(:disabled) { color: white;
   :root { --gutter: 16px; }
   .footer-columns { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
   .site-header-inner { min-height: 64px; padding-block: .55rem; }
-  .brand-type strong { font-size: 1rem; }
-  .brand-type small { font-size: .59rem; }
   .public-header .brand { font-size: .85rem; gap: .55rem; }
   .brand img { width: 43px; height: 43px; }
   .hero-layout { padding-block: 1.65rem .7rem; gap: 1.15rem; }

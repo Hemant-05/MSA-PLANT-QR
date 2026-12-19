@@ -17,13 +17,15 @@ The site uses React, Vite, Tailwind, Express and MySQL. The Home, Plants, About 
 4. To update an existing PDF, select **Edit**, upload the replacement under **Replace PDF**, then save. Leave either upload blank to keep its current file. The same printed QR code opens the updated guide.
 5. To take a guide offline, edit the plant and set **Visibility** to **Archived**. Set it back to **Published** to restore the same link.
 
-Use **Website content** to update the homepage introduction and About text. Use **Gallery media** to manage the images and MP4 clips shown in the carousel.
+Use **Website content** to update the homepage introduction and About text. In **Carousels**, choose **Home page**, **Garden gallery**, or **Blog** to upload and remove media for that carousel. Home page and Garden gallery accept images and MP4 clips. Blog accepts images.
 
 ## Update an existing deployment
 
 Apply `migrations/001-plant-names.sql` once to the existing database before deploying this release. Fresh installations use `schema.sql`, which already includes the two columns. Deploy with the existing production `BASE_URL` and persistent `STORAGE_DIR` so printed QR labels continue to resolve. The scan URL now opens the stored PDF directly.
 
 If the app is deployed before the migration, it attempts to add the missing columns on its first plant request. When the app database user lacks `ALTER` access, the public catalog can still show plant IDs and English names. Run the migration in the app database with an account that can change its table structure to restore plant saves and multilingual search. If only one column is missing, run just that column's `ADD COLUMN` clause.
+
+For an existing installation, apply `migrations/002-gallery-placement.sql` once to enable separate carousel media. The first carousel upload or removal also attempts this migration if the column is missing. Existing uploads are available in both Home page and Garden gallery. Removing an existing upload from one carousel keeps it in the other. Blog appears on About Us after the first Blog image is uploaded.
 
 After deployment, open **Admin → Bulk import → Read stored PDFs** to recover missing Hindi and botanical names from the saved guides. Check the proposals against their PDFs and save the reviewed names. Existing values are protected during backfill. Edit any of the five card fields under **Plant collection → Edit**. Use **Fill from PDF** to populate a form from a new or replacement poster.
 

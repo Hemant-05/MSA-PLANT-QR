@@ -1,12 +1,13 @@
 import React, { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { imageSource, media, useLoad } from './api.js';
+import { carouselLabels } from '../shared/carousels.js';
 import './style.css';
 
 const Admin = lazy(() => import('./admin.jsx'));
 const cardWidths = [320, 640];
 const featureWidths = [640, 1200];
-const gardenName = 'Mahashakti Ayurved Botanical Garden';
+const gardenName = 'Botanical Garden';
 const navigation = [['/', 'Home'], ['/plants', 'Plants'], ['/about', 'About Us']];
 const gardenPhoto = '/brand/garden.webp';
 const gardenPreview = '/brand/garden-preview.webp';
@@ -19,20 +20,18 @@ const facilities = [
 ];
 const [gardenFacility, hospital, physiotherapy, manufacturing] = facilities;
 const doctors = [
-  'Dr. Mrityunjay Tiwari',
-  'Dr. Suryansh Mehra',
-  'Dr. Adarsh Jain',
-  'Dr. Khushi Jain',
-  'Dr. Hemant Singhal',
+  ['Dr. Mrityunjay Tiwari', '52499'],
+  ['Dr. Suryansh Mehra', '62829'],
+  ['Dr. Adarsh Jain', '63612'],
+  ['Dr. Khushi Jain', '82760'],
+  ['Dr. Hemant Singhal', '31399'],
 ];
 
-export function Brand({ name = gardenName }) {
+export function Brand() {
   return (
     <a className="brand" href="/">
       <img src="/brand/mahashakti-ayurved.webp" alt="" width="454" height="180" />
-      {name === gardenName ? (
-        <span className="brand-type"><strong>Mahashakti Ayurved</strong><small>Botanical Garden</small></span>
-      ) : <span>{name}</span>}
+      <span>{gardenName}</span>
     </a>
   );
 }
@@ -48,7 +47,7 @@ function ScanIcon() {
   );
 }
 
-function NavigationDrawer({ name, route }) {
+function NavigationDrawer({ route }) {
   const drawer = useRef(null);
   const [open, setOpen] = useState(false);
 
@@ -81,7 +80,7 @@ function NavigationDrawer({ name, route }) {
             <h2 id="drawer-title">Menu</h2>
             <button type="button" className="drawer-close" aria-label="Close navigation menu" onClick={() => drawer.current?.close()}>×</button>
           </div>
-          <Brand name={name} />
+          <Brand />
           <nav aria-label="Mobile navigation">
             {navigation.map(([href, label]) => (
               <a key={href} href={href} aria-current={route === href ? 'page' : undefined}
@@ -110,7 +109,9 @@ function PlantCards({ items, catalog = false }) {
           <div className="plant-specimen">
             <h3>{plant.name}</h3>
             {plant.hindi_name && <p className="plant-hindi" lang="hi">{plant.hindi_name}</p>}
-            {plant.botanical_name && <p className="plant-botanical">{plant.botanical_name}</p>}
+            {plant.botanical_name && (
+              <dl className="plant-botanical"><dt>Botanical name</dt><dd>{plant.botanical_name}</dd></dl>
+            )}
           </div>
         </article>
       ))}
@@ -123,7 +124,7 @@ function galleryImage(slide) {
   return slide.src ? { src: slide.src } : imageSource(slide.file_key, featureWidths);
 }
 
-function GallerySlide({ slide, nextSlide, onAdvance, paused, priority }) {
+function GallerySlide({ slide, nextSlide, onAdvance, paused, priority, label }) {
   const [imageLoaded, setImageLoaded] = useState(false);
   const [videoPlaying, setVideoPlaying] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -166,23 +167,23 @@ function GallerySlide({ slide, nextSlide, onAdvance, paused, priority }) {
         : slide.kind === 'video' ? (
           <video ref={video} src={videoKey ? '/media/gallery/v1/video/' + slide.file_key : media(slide.file_key)}
             poster={videoKey ? '/media/gallery/v1/poster/' + slide.file_key : gardenPreview}
-            aria-label={slide.caption || 'Garden video'}
+            aria-label={slide.caption || label + ' video'}
             autoPlay={!paused} muted playsInline loop={!canAdvance} disablePictureInPicture preload="metadata"
             onPlaying={() => setVideoPlaying(true)} onEnded={canAdvance ? onAdvance : undefined}
             onError={() => setFailed(true)} />
         ) : (
           <img {...galleryImage(slide)} sizes={sizes}
-            fetchPriority={priority ? 'high' : 'auto'} alt={slide.caption || 'Garden photograph'}
+            fetchPriority={priority ? 'high' : 'auto'} alt={slide.caption || label + ' image'}
             decoding="async" onLoad={() => setImageLoaded(true)} onError={() => setFailed(true)} />
         )}
-      <figcaption>{slide.code && <span>{slide.code}</span>}{slide.caption || 'Garden gallery'}</figcaption>
+      <figcaption>{slide.code && <span>{slide.code}</span>}{slide.caption || label}</figcaption>
     </figure>
   );
 }
 
 const firstGallerySlide = items => Math.max(0, items.findIndex(item => item.kind === 'video'));
 
-function Gallery({ items, label, priority = false }) {
+function Gallery({ items, label, priority = false, showPosition = true }) {
   const initialIndex = firstGallerySlide(items);
   const [index, setIndex] = useState(initialIndex);
   const [paused, setPaused] = useState(false);
@@ -234,14 +235,14 @@ function Gallery({ items, label, priority = false }) {
         {started ? (
           <GallerySlide key={slide.id || slide.file_key} slide={slide}
             nextSlide={multiple ? items[(current + 1) % items.length] : undefined}
-            onAdvance={advance} paused={paused} priority={priority} />
+            onAdvance={advance} paused={paused} priority={priority} label={label} />
         ) : (
           <img src={gardenPreview} alt="" loading="lazy" decoding="async" />
         )}
       </div>
       {(multiple || slide.kind === 'video') && (
         <div className="gallerynav">
-          {multiple && <span className="gallery-position" aria-live={paused ? 'polite' : 'off'}>
+          {multiple && showPosition && <span className="gallery-position" aria-live={paused ? 'polite' : 'off'}>
             {String(current + 1).padStart(2, '0')} / {String(items.length).padStart(2, '0')}
           </span>}
           <div className="gallery-actions">
@@ -308,8 +309,7 @@ function Home({ introduction, gallery }) {
   const specimens = (featured?.items || []).map(plant => ({
     id: 'plant-' + plant.code, code: plant.code, caption: plant.name, file_key: plant.image_key,
   }));
-  const slides = [...gallery, ...specimens];
-  if (!slides.length) slides.push(...facilities);
+  const slides = gallery.length ? gallery : specimens.length ? specimens : facilities;
   const initialSlide = firstGallerySlide(slides);
   return (
     <>
@@ -324,7 +324,7 @@ function Home({ introduction, gallery }) {
             </div>
           </div>
           <div className="hero-visual">
-            <Gallery key={slides[initialSlide].id} items={slides} label="Garden and featured plant gallery" priority />
+            <Gallery key={slides[initialSlide].id} items={slides} label="Home page carousel" priority showPosition={false} />
           </div>
         </div>
         <dl className="hero-facts">
@@ -364,7 +364,7 @@ function Journey() {
       <h2 id="journey-title">Our journey</h2>
       <article className="journey-feature">
         <img className="journey-portrait" loading="lazy" decoding="async" src="/brand/founder.webp"
-          alt="Vaidya Ganesh Ram Chouhan" />
+          width="650" height="940" alt="Vaidya Ganesh Ram Chouhan" />
         <div className="journey-narrative">
           <span className="journey-year">1990</span>
           <h3>Vaidya Ganesh Ram Chouhan begins his practice</h3>
@@ -385,7 +385,7 @@ function Journey() {
   );
 }
 
-function About({ about, gallery }) {
+function About({ about, gallery, blog }) {
   return (
     <>
       <section className="about-hero" aria-labelledby="about-title">
@@ -428,15 +428,17 @@ function About({ about, gallery }) {
       <section className="section care-team" aria-labelledby="care-team-title">
         <h2 id="care-team-title">Ayurvedic care team</h2>
         <ul>
-          {doctors.map(doctor => <li key={doctor}><strong>{doctor}</strong><span>BAMS</span></li>)}
+          {doctors.map(([doctor, registration]) => (
+            <li key={doctor}><strong>{doctor}</strong><span>BAMS</span><span>Registration no. {registration}</span></li>
+          ))}
         </ul>
       </section>
-      {gallery.length > 0 && (
-        <section className="section about-gallery">
-          <h2>Garden gallery</h2>
-          <Gallery items={gallery} label="Garden gallery" />
+      {[['garden', gallery], ['blog', blog]].filter(([, items]) => items.length > 0).map(([placement, items]) => (
+        <section className="section about-gallery" key={placement}>
+          <h2>{carouselLabels[placement]}</h2>
+          <Gallery items={items} label={carouselLabels[placement]} />
         </section>
-      )}
+      ))}
     </>
   );
 }
@@ -499,16 +501,16 @@ function Public({ route }) {
     <div className="public-shell">
       <header className="public-header">
         <div className="site-header-inner">
-          <Brand name={name} />
+          <Brand />
           <nav className="desktop-navigation" aria-label="Main navigation">{links}</nav>
           <a className="btn contact-trigger" href="#get-in-touch">Contact us</a>
-          <NavigationDrawer name={name} route={route} />
+          <NavigationDrawer route={route} />
         </div>
       </header>
       <main>
-        {route === '/about' ? <About about={about} gallery={site?.gallery || []} />
+        {route === '/about' ? <About about={about} gallery={site?.carousels?.garden || []} blog={site?.carousels?.blog || []} />
           : route === '/plants' ? <PlantCatalog />
-          : <Home introduction={introduction} gallery={site?.gallery || []} />}
+          : <Home introduction={introduction} gallery={site?.carousels?.home || []} />}
       </main>
       <PublicFooter />
     </div>

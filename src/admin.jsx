@@ -1,12 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { api, json, media } from './api.js';
 import { importPlants, prepareImport, readStoredPlantNames, saveStoredPlantNames } from './bulk-import.js';
+import { carouselLabels } from '../shared/carousels.js';
 
 const sections = {
   plants: 'Plant collection',
   import: 'Bulk import',
   site: 'Website content',
-  gallery: 'Gallery media',
+  gallery: 'Carousels',
 };
 
 function ImportPhoto({ photo, name }) {
@@ -194,6 +195,7 @@ export default function Admin({ brand }) {
   const [error, setError] = useState('');
   const [status, setStatus] = useState('');
   const [tab, setTab] = useState('plants');
+  const [carousel, setCarousel] = useState('home');
   const [editor, setEditor] = useState(null);
   const [importProgress, setImportProgress] = useState('');
   const [importReview, setImportReview] = useState(null);
@@ -449,32 +451,46 @@ export default function Admin({ brand }) {
           )}
           {tab === 'site' && (site?.settings ? (
             <form onSubmit={submit(data => api('/admin/site', json('PUT', Object.fromEntries(data))), { message: 'Website content saved.' })}>
-              <label>Site title<input name="title" maxLength={255} defaultValue={site.settings.title === 'Herbal Garden' ? 'Mahashakti Ayurved Botanical Garden' : site.settings.title} required /></label>
+              <label>Browser tab title<input name="title" maxLength={255} defaultValue={site.settings.title === 'Herbal Garden' ? 'Botanical Garden' : site.settings.title} required /></label>
               <label>Homepage introduction<textarea name="intro" defaultValue={site.settings.intro} /></label>
               <label>About the garden<textarea name="about" rows="8" defaultValue={site.settings.about === 'Our company information will be updated soon.' ? '' : site.settings.about} /></label>
               <button disabled={busy}>Save website content</button>
             </form>
           ) : <button disabled={busy} onClick={() => run(() => refresh(), { reload: false })}>Retry loading site settings</button>)}
-          {tab === 'gallery' && (
+          {tab === 'gallery' && (site?.carousels ? (
             <>
-              <form onSubmit={event => {
+              <label>Carousel<select value={carousel} disabled={busy} onChange={event => setCarousel(event.target.value)}>
+                {Object.entries(carouselLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+              </select></label>
+              <form key={carousel} onSubmit={event => {
                 const form = event.currentTarget;
-                submit(data => api('/admin/gallery', { method: 'POST', body: data }), { message: 'Gallery item uploaded.', onSuccess: () => form.reset() })(event);
+                submit(data => api('/admin/gallery/' + carousel, { method: 'POST', body: data }), {
+                  message: 'Media uploaded to ' + carouselLabels[carousel] + '.', onSuccess: () => form.reset(),
+                })(event);
               }}>
-                <label>Media type<select name="kind"><option value="image">Image</option><option value="video">Video (MP4)</option></select></label>
-                <label>Media file<input name="file" type="file" accept="image/jpeg,image/png,image/webp,video/mp4" required /></label>
+                {carousel !== 'blog' && (
+                  <label>Media type<select name="kind"><option value="image">Image</option><option value="video">Video (MP4)</option></select></label>
+                )}
+                <label>{carousel === 'blog' ? 'Image file' : 'Media file'}
+                  <input name="file" type="file" accept={carousel === 'blog' ? 'image/jpeg,image/png,image/webp' : 'image/jpeg,image/png,image/webp,video/mp4'} required />
+                </label>
                 <label>Caption<input name="caption" maxLength={255} /></label>
                 <button disabled={busy}>{busy ? 'Uploading…' : 'Upload media'}</button>
               </form>
-              {site?.gallery.map(item => (
+              {site.carousels[carousel].length === 0 && <p>{carousel === 'home'
+                ? 'The home carousel uses featured plants or facility photos until you upload media here.'
+                : 'Upload media to show this carousel on About Us.'}</p>}
+              {site.carousels[carousel].map(item => (
                 <div className="mediaitem" key={item.id}>
-                  {item.kind === 'image' ? <img src={media(item.file_key)} alt="" /> : <video src={media(item.file_key)} controls preload="metadata" />}
+                  {item.kind === 'image' ? <img src={media(item.file_key)} alt="" loading="lazy" /> : <video src={media(item.file_key)} controls preload="metadata" />}
                   <span>{item.caption || (item.kind === 'image' ? 'Image' : 'Video')}</span>
-                  <button className="outline" disabled={busy} onClick={() => run(() => api('/admin/gallery/' + item.id, { method: 'DELETE' }), { message: 'Gallery item removed.' })}>Remove</button>
+                  <button className="outline" disabled={busy} onClick={() => run(() => api('/admin/gallery/' + carousel + '/' + item.id, { method: 'DELETE' }), {
+                    message: 'Media removed from ' + carouselLabels[carousel] + '.',
+                  })}>Remove</button>
                 </div>
               ))}
             </>
-          )}
+          ) : <button disabled={busy} onClick={() => run(() => refresh(), { reload: false })}>Retry loading carousels</button>)}
         </section>
       </main>
     </>

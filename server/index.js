@@ -16,6 +16,7 @@ import { galleryVideo } from './gallery-video.js';
 import { qrLabelPdf, qrLabelSvg } from './qr-label.js';
 import { createPlantSchemaCheck } from './plant-schema.js';
 import { matchImportFilename, rowsFromPdfFilenames } from '../shared/import-filenames.js';
+import { carouselLabels } from '../shared/carousels.js';
 
 const app = express();
 const base = new URL(process.env.BASE_URL);
@@ -110,7 +111,13 @@ app.get('/api/site', async (req, res) => {
     query('SELECT * FROM settings WHERE id=1'),
     query('SELECT * FROM gallery ORDER BY id DESC'),
   ]);
-  res.json({ settings: settings[0], gallery });
+  const shared = item => !item.placement || item.placement === 'shared';
+  const carousels = {
+    home: gallery.filter(item => shared(item) || item.placement === 'home'),
+    garden: gallery.filter(item => shared(item) || item.placement === 'garden'),
+    blog: gallery.filter(item => item.placement === 'blog' && item.kind === 'image'),
+  };
+  res.json({ settings: settings[0], gallery: carousels.garden, carousels });
 });
 
 app.get('/api/plants', async (req, res) => {
@@ -472,18 +479,56 @@ app.put('/api/admin/site', async (req, res) => {
   res.json({ ok: true });
 });
 
-app.post('/api/admin/gallery', upload.single('file'), async (req, res) => {
+let gallerySchemaReady;
+async function requireCarousel(req, res, next) {
+  if (!Object.hasOwn(carouselLabels, req.params.placement)) return fail(res, 'Carousel not found.', 404);
+  gallerySchemaReady ??= (async () => {
+    try {
+      await query('SELECT placement FROM gallery LIMIT 0');
+      return true;
+    } catch (error) {
+      if (error.code !== 'ER_BAD_FIELD_ERROR') throw error;
+      try {
+        await query("ALTER TABLE gallery ADD COLUMN placement ENUM('home','garden','blog','shared') NOT NULL DEFAULT 'shared'");
+      } catch (migrationError) {
+        if (migrationError.code === 'ER_DUP_FIELDNAME') return true;
+        if (['ER_TABLEACCESS_DENIED_ERROR', 'ER_DBACCESS_DENIED_ERROR', 'ER_SPECIFIC_ACCESS_DENIED_ERROR', 'ER_COLUMNACCESS_DENIED_ERROR'].includes(migrationError.code)) return false;
+        throw migrationError;
+      }
+      return true;
+    }
+  })();
+  const pending = gallerySchemaReady;
+  let ready;
+  try {
+    ready = await pending;
+  } finally {
+    if (!ready && gallerySchemaReady === pending) gallerySchemaReady = undefined;
+  }
+  if (ready) return next();
+  return fail(res, 'Carousel management needs a database update. Run migrations/002-gallery-placement.sql in Hostinger phpMyAdmin, then retry.', 503);
+}
+
+app.post('/api/admin/gallery/:placement', requireCarousel, upload.single('file'), async (req, res) => {
+  const { placement } = req.params;
   await withUploads(req, async (keep, write) => {
     const kind = req.body?.kind === 'video' ? 'video' : 'image';
+    if (placement === 'blog' && kind !== 'image') throw invalid('The Blog carousel accepts images only.');
     const key = await keep(req.file, kind);
-    await write('INSERT INTO gallery(file_key,kind,caption) VALUES(?,?,?)', [key, kind, String(req.body?.caption || '').slice(0, 255)]);
+    await write('INSERT INTO gallery(file_key,kind,caption,placement) VALUES(?,?,?,?)', [key, kind, String(req.body?.caption || '').slice(0, 255), placement]);
     if (kind === 'video') galleryAssets.enqueue(key);
   });
   res.json({ ok: true });
 });
 
-app.delete('/api/admin/gallery/:id', async (req, res) => {
-  await query('DELETE FROM gallery WHERE id=?', [req.params.id]);
+app.delete('/api/admin/gallery/:placement/:id', requireCarousel, async (req, res) => {
+  const { id, placement } = req.params;
+  if (!/^[1-9]\d{0,9}$/.test(id)) return fail(res, 'Invalid media ID.');
+  // Legacy uploads appear in both carousels. Removing one keeps the other placement.
+  if (placement !== 'blog') {
+    await query("UPDATE gallery SET placement=? WHERE id=? AND placement='shared'", [placement === 'home' ? 'garden' : 'home', id]);
+  }
+  await query('DELETE FROM gallery WHERE id=? AND placement=?', [id, placement]);
   res.json({ ok: true });
 });
 
