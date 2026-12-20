@@ -13,10 +13,10 @@ const gardenPhoto = '/brand/garden.webp';
 const gardenPreview = '/brand/garden-preview.webp';
 const gardenImage = { src: gardenPreview, srcSet: `${gardenPreview} 640w, ${gardenPhoto} 1200w` };
 const facilities = [
-  { id: 'garden', src: gardenPhoto, caption: 'Mahashakti Botanical Garden' },
-  { id: 'hospital', src: '/brand/hospital.webp', caption: 'Chikitsa Evam Panchkarma Kendra' },
-  { id: 'physio', src: '/brand/physio.webp', caption: 'Advanced Physiotherapy Centre' },
-  { id: 'entrance', src: '/brand/entrance.webp', caption: 'Ayurvedic manufacturing unit' },
+  { id: 'garden', src: gardenPhoto, caption: 'Mahashakti Botanical Garden', icon: 'botanical-garden' },
+  { id: 'hospital', src: '/brand/hospital.webp', caption: 'Chikitsa Evam Panchkarma Kendra', icon: 'panchakarma' },
+  { id: 'physio', src: '/brand/physio.webp', caption: 'Advanced Physiotherapy Centre', icon: 'bams-doctors' },
+  { id: 'entrance', src: '/brand/entrance.webp', caption: 'Ayurvedic manufacturing unit', icon: 'licensed-unit' },
 ];
 const [gardenFacility, hospital, physiotherapy, manufacturing] = facilities;
 const doctors = [
@@ -26,6 +26,23 @@ const doctors = [
   ['Dr. Khushi Jain', '82760'],
   ['Dr. Hemant Singhal', '31399'],
 ];
+
+function BrandIcon({ name }) {
+  return <img className="brand-icon" src={'/brand/icons/' + name + '.webp'} alt="" width="32" height="32" decoding="async" />;
+}
+
+function clearCardPress(event) {
+  delete event.currentTarget.dataset.pressed;
+}
+
+const cardPress = {
+  onPointerDown(event) {
+    if (event.pointerType === 'touch') event.currentTarget.dataset.pressed = '';
+  },
+  onPointerUp: clearCardPress,
+  onPointerCancel: clearCardPress,
+  onLostPointerCapture: clearCardPress,
+};
 
 export function Brand() {
   return (
@@ -88,7 +105,7 @@ function NavigationDrawer({ route }) {
             ))}
           </nav>
           {route && <a className="btn drawer-contact" href="#get-in-touch"
-            onClick={() => drawer.current?.close()}>Contact us</a>}
+            onClick={() => drawer.current?.close()}><BrandIcon name="phone" />Contact us</a>}
         </div>
       </dialog>
     </>
@@ -99,7 +116,7 @@ function PlantCards({ items, catalog = false }) {
   return (
     <div className="plants">
       {items.map((plant, index) => (
-        <article key={plant.code} className="plant">
+        <article key={plant.code} className="plant" {...cardPress}>
           <div className="plant-photo">
             <img {...imageSource(plant.image_key, cardWidths)}
               sizes="(max-width: 800px) 45vw, 290px"
@@ -183,7 +200,7 @@ function GallerySlide({ slide, nextSlide, onAdvance, paused, priority, label }) 
 
 const firstGallerySlide = items => Math.max(0, items.findIndex(item => item.kind === 'video'));
 
-function Gallery({ items, label, priority = false, showPosition = true }) {
+function Gallery({ items, label, priority = false }) {
   const initialIndex = firstGallerySlide(items);
   const [index, setIndex] = useState(initialIndex);
   const [paused, setPaused] = useState(false);
@@ -242,9 +259,6 @@ function Gallery({ items, label, priority = false, showPosition = true }) {
       </div>
       {(multiple || slide.kind === 'video') && (
         <div className="gallerynav">
-          {multiple && showPosition && <span className="gallery-position" aria-live={paused ? 'polite' : 'off'}>
-            {String(current + 1).padStart(2, '0')} / {String(items.length).padStart(2, '0')}
-          </span>}
           <div className="gallery-actions">
             {multiple && <button type="button" aria-label="Previous slide" onClick={previous}>‹</button>}
             <button type="button" className="gallery-pause" onClick={() => setPaused(value => !value)}
@@ -275,10 +289,13 @@ function PlantCatalog() {
       <div className="catalog-toolbar">
         <label className="catalog-search">
           Search by plant name or ID
-          <input type="search" enterKeyHint="search" value={query} placeholder="Try Tulsi or MB001" onChange={event => {
-            setQuery(event.target.value);
-            setPage(1);
-          }} />
+          <span className="catalog-search-field">
+            <BrandIcon name="search" />
+            <input type="search" enterKeyHint="search" value={query} placeholder="Try Tulsi or MB001" onChange={event => {
+              setQuery(event.target.value);
+              setPage(1);
+            }} />
+          </span>
         </label>
         <p className="resultcount" role="status">
           {plants ? `${plants.total} ${plants.total === 1 ? 'plant' : 'plants'} found` : ''}
@@ -324,7 +341,7 @@ function Home({ introduction, gallery }) {
             </div>
           </div>
           <div className="hero-visual">
-            <Gallery key={slides[initialSlide].id} items={slides} label="Home page carousel" priority showPosition={false} />
+            <Gallery key={slides[initialSlide].id} items={slides} label="Home page carousel" priority />
           </div>
         </div>
         <dl className="hero-facts">
@@ -386,59 +403,93 @@ function Journey() {
 }
 
 function About({ about, gallery, blog }) {
+  const carousels = [['garden', gallery], ['blog', blog]].filter(([, items]) => items.length > 0);
   return (
     <>
-      <section className="about-hero" aria-labelledby="about-title">
-        <div>
-          <h1 id="about-title">About Mahashakti Ayurved</h1>
-          <p className="prose">{about}</p>
-          <a className="btn" href="#journey-title">Read our journey <span aria-hidden="true">↓</span></a>
+      <section className="about-opening" aria-labelledby="about-title">
+        <div className="about-hero">
+          <div className="about-hero-copy">
+            <p className="about-kicker"><BrandIcon name="botanical-garden" />About Mahashakti Ayurved</p>
+            <h1 id="about-title">A living garden <em>rooted in Ayurveda.</em></h1>
+            <p className="prose">{about}</p>
+            <div className="about-hero-actions">
+              <a className="btn" href="#journey-title">Read our journey <span aria-hidden="true">↓</span></a>
+              <a className="btn outline" href="/plants">Explore plants <span aria-hidden="true">→</span></a>
+            </div>
+          </div>
+          <div className="about-hero-image">
+            <img src="/brand/garden-dawn-mobile.webp" srcSet="/brand/garden-dawn-mobile.webp 768w, /brand/garden-dawn.webp 1600w"
+              sizes="(max-width: 800px) 92vw, (max-width: 1440px) 51vw, 750px"
+              width="1600" height="900" fetchPriority="high" decoding="async" alt="A garden path lined with labelled medicinal plants" />
+          </div>
         </div>
-        <img {...gardenImage} sizes="(max-width: 800px) 90vw, 48vw"
-          fetchPriority="high" decoding="async" alt="Mahashakti Ayurved Botanical Garden sign" />
+        <dl className="about-facts">
+          <div><BrandIcon name="since-1990" /><dt>Since 1990</dt><dd>Mahashakti’s Ayurvedic practice</dd></div>
+          <div><BrandIcon name="botanical-garden" /><dt>3,000+ plant species</dt><dd>According to company records</dd></div>
+          <div><BrandIcon name="bams-doctors" /><dt>Two generations</dt><dd>Family leadership</dd></div>
+        </dl>
       </section>
-      <div className="about-facts">
-        <div><strong>1990</strong><span>Year founded</span></div>
-        <div><strong>3,000+</strong><span>Rare plant species, per company records</span></div>
-        <div><strong>2 generations</strong><span>Family leadership</span></div>
-      </div>
-      <section className="section about-details">
+      <section className="section about-details" aria-labelledby="about-story-title">
         <div className="about-story">
-          <h2>A tradition of care, carried forward</h2>
+          <h2 id="about-story-title">A tradition of care, carried forward</h2>
           <p>Vaidya Ganesh Ram Chouhan founded Mahashakti Ayurved in 1990 with a belief that people should understand the ingredients they use and feel comfortable asking questions about their care.</p>
           <p>The family brings together Ayurvedic practitioners and formulation specialists, combining traditional knowledge with contemporary formulation practices. Ashish Chouhan now continues that work across its manufacturing, consultation, physiotherapy and botanical garden operations.</p>
+          <a className="about-story-link" href="#facilities-title">See our facilities <span aria-hidden="true">→</span></a>
         </div>
         <aside className="about-mission">
-          <h3>Our mission</h3>
-          <p>Make Ayurveda easier to understand and accessible through careful ingredient selection, quality-conscious formulation and clear guidance for the people we serve.</p>
+          <img {...gardenImage} sizes="(max-width: 800px) 90vw, 560px" width="1200" height="675"
+            loading="lazy" decoding="async" alt="Entrance sign at Mahashakti Botanical Garden" />
+          <div className="about-mission-copy">
+            <BrandIcon name="botanical-garden" />
+            <div>
+              <h3>Our mission</h3>
+              <p>Make Ayurveda easier to understand and accessible through careful ingredient selection, quality-conscious formulation and clear guidance for the people we serve.</p>
+            </div>
+          </div>
         </aside>
       </section>
       <Journey />
-      <section className="section about-facilities">
-        <h2>Mahashakti facilities</h2>
-        <div className="facility-grid">
-          {[manufacturing, gardenFacility, hospital, physiotherapy].map(facility => (
-            <article className="facility" key={facility.id}>
-              <img loading="lazy" decoding="async" src={facility.src} alt="" />
-              <h3>{facility.caption}</h3>
-            </article>
-          ))}
+      <section className="about-facilities" aria-labelledby="facilities-title">
+        <div className="section">
+          <h2 id="facilities-title">Mahashakti facilities</h2>
+          <div className="facility-grid">
+            {[manufacturing, gardenFacility, hospital, physiotherapy].map(facility => (
+              <article className="facility" key={facility.id} {...cardPress}>
+                <div className="facility-photo"><img loading="lazy" decoding="async" src={facility.src} alt="" /></div>
+                <div className="facility-copy">
+                  <span className="facility-icon"><BrandIcon name={facility.icon} /></span>
+                  <h3>{facility.caption}</h3>
+                </div>
+              </article>
+            ))}
+          </div>
         </div>
       </section>
       <section className="section care-team" aria-labelledby="care-team-title">
-        <h2 id="care-team-title">Ayurvedic care team</h2>
+        <h2 id="care-team-title"><BrandIcon name="bams-doctors" />Ayurvedic care team</h2>
         <ul>
           {doctors.map(([doctor, registration]) => (
-            <li key={doctor}><strong>{doctor}</strong><span>BAMS</span><span>Registration no. {registration}</span></li>
+            <li key={doctor} {...cardPress}><strong>{doctor}</strong><span>BAMS</span><span>Registration no. {registration}</span></li>
           ))}
         </ul>
       </section>
-      {[['garden', gallery], ['blog', blog]].filter(([, items]) => items.length > 0).map(([placement, items]) => (
-        <section className="section about-gallery" key={placement}>
-          <h2>{carouselLabels[placement]}</h2>
-          <Gallery items={items} label={carouselLabels[placement]} />
-        </section>
-      ))}
+      {carousels.length > 0 && (
+        <div className="section about-media">
+          {carousels.map(([placement, items]) => (
+            <section className="about-gallery" key={placement} aria-labelledby={placement + '-gallery-title'}>
+              <h2 id={placement + '-gallery-title'}>{carouselLabels[placement]}</h2>
+              <Gallery items={items} label={carouselLabels[placement]} />
+            </section>
+          ))}
+        </div>
+      )}
+      <section className="about-visit" aria-labelledby="about-visit-title">
+        <div>
+          <h2 id="about-visit-title">Visit the botanical garden</h2>
+          <p>Walk through the collection and scan the plant labels to read their guides.</p>
+        </div>
+        <a className="btn light" href="#get-in-touch">Contact us <span aria-hidden="true">↓</span></a>
+      </section>
     </>
   );
 }
@@ -453,13 +504,19 @@ function PublicFooter() {
             <p>Ayurvedic heritage from Narmadapuram since 1990. One family brings together manufacturing, consultation, physiotherapy and a botanical garden.</p>
           </div>
           <div className="footer-contact">
-            <h2 id="get-in-touch" tabIndex={-1}>Get in touch</h2>
+            <h2 id="get-in-touch" tabIndex={-1}><BrandIcon name="booking" />Get in touch</h2>
             <address>
               <a href="tel:+919179947980">+91 91799 47980</a>
               <a href="mailto:mahashaktiayur300@gmail.com">mahashaktiayur300@gmail.com</a>
+              <div className="footer-garden-address">
+                <strong>Garden address</strong>
+                <span>Village Ram Nagar, Tehsil Budhni, District Sehore, PIN Code 466445, Madhya Pradesh</span>
+                <span lang="hi">ग्राम राम नगर, तहसील बुधनी, जिला सीहोर, पिन कोड 466445, मध्य प्रदेश</span>
+              </div>
             </address>
             <div className="footer-social">
               <a className="footer-instagram" href="https://www.instagram.com/mahashaktiayurved1/" aria-label="Mahashakti Ayurved on Instagram"><span aria-hidden="true" /></a>
+              <a className="footer-facebook" href="https://www.facebook.com/mahashaktiayurvedandpanchakramcenter?mibextid=LQQJ4d" aria-label="Mahashakti Ayurved on Facebook"><span aria-hidden="true">f</span></a>
               <a className="footer-youtube" href="https://www.youtube.com/@mahashaktiayurved5090" aria-label="Mahashakti Ayurved on YouTube"><span aria-hidden="true" /></a>
             </div>
           </div>
@@ -503,7 +560,7 @@ function Public({ route }) {
         <div className="site-header-inner">
           <Brand />
           <nav className="desktop-navigation" aria-label="Main navigation">{links}</nav>
-          <a className="btn contact-trigger" href="#get-in-touch">Contact us</a>
+          <a className="btn contact-trigger" href="#get-in-touch"><BrandIcon name="phone" />Contact us</a>
           <NavigationDrawer route={route} />
         </div>
       </header>
