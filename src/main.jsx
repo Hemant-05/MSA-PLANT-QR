@@ -60,6 +60,10 @@ function ScanIcon() {
   );
 }
 
+function YouTubeIcon() {
+  return <span className="youtube-mark" aria-hidden="true" />;
+}
+
 function NavigationDrawer({ route }) {
   const drawer = useRef(null);
   const [open, setOpen] = useState(false);
@@ -100,7 +104,7 @@ function NavigationDrawer({ route }) {
                 onClick={() => drawer.current?.close()}>{label}<span aria-hidden="true">›</span></a>
             ))}
           </nav>
-          {route && <a className="btn drawer-contact" href="#get-in-touch"
+          {route && <a className="btn drawer-contact leaf-button" href="#get-in-touch"
             onClick={() => drawer.current?.close()}><BrandIcon name="phone" />Contact us</a>}
         </div>
       </dialog>
@@ -350,7 +354,7 @@ function Home({ introduction, gallery }) {
             <h1 id="hero-title">Medicinal flora of the <em>Mahashakti Garden</em></h1>
             <p className="hero-intro">{introduction || 'Explore our collection of herbal and Ayurvedic plants. In the garden, scan a plant’s QR label to read its full guide on your phone.'}</p>
             <div className="hero-actions">
-              <a className="btn light" href="/plants">Explore the collection <span aria-hidden="true">→</span></a>
+              <a className="btn light leaf-button" href="/plants">Explore the collection <span aria-hidden="true">→</span></a>
               <a className="btn hero-secondary" href="/about">About the garden</a>
             </div>
           </div>
@@ -359,15 +363,15 @@ function Home({ introduction, gallery }) {
           </div>
         </div>
         <dl className="hero-facts">
-          <div><dt>3,000+ plant species</dt><dd>According to company records</dd></div>
-          <div><dt>QR plant labels</dt><dd>Digital guides on your phone</dd></div>
-          <div><dt>Since 1990</dt><dd>Mahashakti’s Ayurvedic heritage</dd></div>
+          <div><span className="hero-fact-icon"><BrandIcon name="botanical-garden" /></span><dt>3,000+ plant species</dt><dd>According to company records</dd></div>
+          <div><span className="hero-fact-icon"><ScanIcon /></span><dt>On-site QR guides</dt><dd>Scan a label during your visit</dd></div>
+          <div><span className="hero-fact-icon"><BrandIcon name="since-1990" /></span><dt>Since 1990</dt><dd>Mahashakti’s Ayurvedic heritage</dd></div>
         </dl>
       </section>
       <section className="section featured-section">
         <div className="section-head">
           <div><h2>Featured plants</h2><p>Meet the plants in our botanical collection.</p></div>
-          <a className="btn outline" href="/plants">View all plants →</a>
+          <a className="btn outline leaf-button" href="/plants">View all plants →</a>
         </div>
         {error ? <p role="alert" className="notice">{error.message}</p>
           : !featured ? <p className="loading-state" role="status">Loading featured plants…</p>
@@ -422,7 +426,7 @@ function GardenVlogs() {
     <section className="section garden-vlogs" aria-labelledby="garden-vlogs-title">
       <div className="vlog-heading">
         <h2 id="garden-vlogs-title"><BrandIcon name="botanical-garden" />Garden vlogs</h2>
-        <a className="btn outline" href={'https://www.youtube.com/playlist?list=' + gardenPlaylist}>View on YouTube <span aria-hidden="true">↗</span></a>
+        <a className="btn outline youtube-link" href={'https://www.youtube.com/playlist?list=' + gardenPlaylist}><YouTubeIcon />YouTube <span aria-hidden="true">↗</span></a>
       </div>
       <ul className="vlog-grid">
         {(videos || gardenVlogFallback).map(({ id, title, author }) => (
@@ -430,9 +434,9 @@ function GardenVlogs() {
             <a className="vlog-card" href={'https://www.youtube.com/watch?v=' + id}>
               <span className="vlog-thumbnail">
                 <img src={`https://i.ytimg.com/vi/${id}/mqdefault.jpg`} alt="" width="320" height="180" loading="lazy" decoding="async" />
-                <span className="vlog-play" aria-hidden="true" />
+                <span className="vlog-play" aria-hidden="true"><YouTubeIcon /></span>
               </span>
-              <span className="vlog-copy"><strong dir="auto">{title}</strong><span>{author || 'Mahashakti Ayurved'}</span></span>
+              <span className="vlog-copy"><strong dir="auto">{title}</strong><span>{author || 'Mahashakti Ayurved'}</span><span className="vlog-open">Watch video <span aria-hidden="true">↗</span></span></span>
             </a>
           </li>
         ))}
@@ -453,7 +457,7 @@ function About({ about, gallery, blog }) {
             <p className="prose">{about}</p>
             <div className="about-hero-actions">
               <a className="btn" href="#journey-title">Read our journey <span aria-hidden="true">↓</span></a>
-              <a className="btn outline" href="/plants">Explore plants <span aria-hidden="true">→</span></a>
+              <a className="btn outline leaf-button" href="/plants">Explore plants <span aria-hidden="true">→</span></a>
             </div>
           </div>
           <div className="about-hero-image">
@@ -519,7 +523,16 @@ function About({ about, gallery, blog }) {
   );
 }
 
-function GardenVisit() {
+function GardenVisit({ compact = false }) {
+  if (compact) return (
+    <section className="garden-visit-compact" aria-label="Plan your garden visit">
+      <div className="visit-location">
+        <span className="location-pin" aria-hidden="true" />
+        <p>See the living collection at Ram Nagar, Budhni.</p>
+      </div>
+      <a className="btn leaf-button visit-compact-link" href={gardenPhone} aria-label="Plan your visit — call for visit details">Plan your visit <span aria-hidden="true">→</span></a>
+    </section>
+  );
   return (
     <section className="garden-visit" aria-labelledby="garden-visit-title">
       <div className="garden-visit-copy">
@@ -529,7 +542,7 @@ function GardenVisit() {
           <p>Ram Nagar, Budhni, Madhya Pradesh</p>
         </div>
       </div>
-      <a className="btn" href={gardenPhone}>Call for visit details</a>
+      <a className="btn leaf-button" href={gardenPhone}>Call for visit details</a>
     </section>
   );
 }
@@ -602,7 +615,7 @@ function Public({ route }) {
         <div className="site-header-inner">
           <Brand />
           <nav className="desktop-navigation" aria-label="Main navigation">{links}</nav>
-          <a className="btn contact-trigger" href="#get-in-touch"><BrandIcon name="phone" />Contact us</a>
+          <a className="btn contact-trigger leaf-button" href="#get-in-touch"><BrandIcon name="phone" />Contact us</a>
           <NavigationDrawer route={route} />
         </div>
       </header>
@@ -610,7 +623,7 @@ function Public({ route }) {
         {route === '/about' ? <About about={about} gallery={site?.carousels?.garden || []} blog={site?.carousels?.blog || []} />
           : route === '/plants' ? <PlantCatalog />
           : <Home introduction={introduction} gallery={site?.carousels?.home || []} />}
-        {(route === '/plants' || route === '/about') && <GardenVisit />}
+        <GardenVisit compact={route !== '/plants' && route !== '/about'} />
       </main>
       <PublicFooter />
     </div>
