@@ -3,6 +3,7 @@ import express from 'express';
 import multer from 'multer';
 import bcrypt from 'bcryptjs';
 import rateLimit from 'express-rate-limit';
+import { createGardenVlogFeed } from './garden-vlogs.js';
 import archiver from 'archiver';
 import { parse } from 'csv-parse/sync';
 import { randomBytes, createHash } from 'node:crypto';
@@ -104,6 +105,11 @@ app.post('/api/login', rateLimit({
 app.post('/api/logout', auth, async (req, res) => {
   await query('DELETE FROM sessions WHERE token_hash=?', [hash(sessionToken(req))]);
   res.clearCookie('garden_session', cookieOptions).json({ ok: true });
+});
+
+const getGardenVlogs = createGardenVlogFeed();
+app.get('/api/garden-vlogs', async (_req, res) => {
+  res.set('Cache-Control', 'public, max-age=60').json(await getGardenVlogs());
 });
 
 app.get('/api/site', async (req, res) => {

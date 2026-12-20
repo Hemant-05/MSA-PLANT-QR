@@ -2,12 +2,15 @@ import React, { lazy, Suspense, useCallback, useEffect, useRef, useState } from 
 import { createRoot } from 'react-dom/client';
 import { imageSource, media, useLoad } from './api.js';
 import { carouselLabels } from '../shared/carousels.js';
+import { gardenPlaylist, gardenVlogFallback, youtubeChannel } from '../shared/garden-vlogs.js';
+import { plantPhotoHue } from './plant-color.js';
 import './style.css';
 
 const Admin = lazy(() => import('./admin.jsx'));
 const cardWidths = [320, 640];
 const featureWidths = [640, 1200];
 const gardenName = 'Botanical Garden';
+const gardenPhone = 'tel:+919179947980';
 const navigation = [['/', 'Home'], ['/plants', 'Plants'], ['/about', 'About Us']];
 const gardenPhoto = '/brand/garden.webp';
 const gardenPreview = '/brand/garden-preview.webp';
@@ -19,13 +22,6 @@ const facilities = [
   { id: 'entrance', src: '/brand/entrance.webp', caption: 'Ayurvedic manufacturing unit', icon: 'licensed-unit' },
 ];
 const [gardenFacility, hospital, physiotherapy, manufacturing] = facilities;
-const doctors = [
-  ['Dr. Mrityunjay Tiwari', '52499'],
-  ['Dr. Suryansh Mehra', '62829'],
-  ['Dr. Adarsh Jain', '63612'],
-  ['Dr. Khushi Jain', '82760'],
-  ['Dr. Hemant Singhal', '31399'],
-];
 
 function BrandIcon({ name }) {
   return <img className="brand-icon" src={'/brand/icons/' + name + '.webp'} alt="" width="32" height="32" decoding="async" />;
@@ -112,25 +108,33 @@ function NavigationDrawer({ route }) {
   );
 }
 
+function PlantCard({ plant, eager }) {
+  const [hue, setHue] = useState(null);
+  return (
+    <article className="plant" style={hue != null ? { '--plant-hue': hue } : undefined} {...cardPress}>
+      <div className="plant-photo">
+        <img {...imageSource(plant.image_key, cardWidths)}
+          sizes="(max-width: 800px) 45vw, 290px"
+          loading={eager ? 'eager' : 'lazy'} decoding="async" alt={plant.name}
+          onLoad={event => setHue(plantPhotoHue(event.currentTarget))} onError={() => setHue(null)} />
+        <small className="plant-id">{plant.code}</small>
+      </div>
+      <div className="plant-specimen">
+        <h3>{plant.name}</h3>
+        {plant.hindi_name && <p className="plant-hindi" lang="hi">{plant.hindi_name}</p>}
+        {plant.botanical_name && (
+          <dl className="plant-botanical"><dt>Botanical name</dt><dd>{plant.botanical_name}</dd></dl>
+        )}
+      </div>
+    </article>
+  );
+}
+
 function PlantCards({ items, catalog = false }) {
   return (
     <div className="plants">
       {items.map((plant, index) => (
-        <article key={plant.code} className="plant" {...cardPress}>
-          <div className="plant-photo">
-            <img {...imageSource(plant.image_key, cardWidths)}
-              sizes="(max-width: 800px) 45vw, 290px"
-              loading={catalog && index < 5 ? 'eager' : 'lazy'} decoding="async" alt={plant.name} />
-            <small className="plant-id">{plant.code}</small>
-          </div>
-          <div className="plant-specimen">
-            <h3>{plant.name}</h3>
-            {plant.hindi_name && <p className="plant-hindi" lang="hi">{plant.hindi_name}</p>}
-            {plant.botanical_name && (
-              <dl className="plant-botanical"><dt>Botanical name</dt><dd>{plant.botanical_name}</dd></dl>
-            )}
-          </div>
-        </article>
+        <PlantCard key={plant.code + '-' + plant.image_key} plant={plant} eager={catalog && index < 5} />
       ))}
     </div>
   );
@@ -203,7 +207,9 @@ const firstGallerySlide = items => Math.max(0, items.findIndex(item => item.kind
 function Gallery({ items, label, priority = false }) {
   const initialIndex = firstGallerySlide(items);
   const [index, setIndex] = useState(initialIndex);
-  const [paused, setPaused] = useState(false);
+  const [reduceMotion, setReduceMotion] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
   const [started, setStarted] = useState(priority);
   const frame = useRef(null);
   const swipeStart = useRef(null);
@@ -214,6 +220,14 @@ function Gallery({ items, label, priority = false }) {
   }, [current, items.length]);
   const previous = () => setIndex((current + items.length - 1) % items.length);
   const multiple = items.length > 1;
+  const paused = reduceMotion || hovered || focused;
+
+  useEffect(() => {
+    const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const update = () => setReduceMotion(preference.matches);
+    preference.addEventListener('change', update);
+    return () => preference.removeEventListener('change', update);
+  }, []);
 
   useEffect(() => {
     if (started || !frame.current) return;
@@ -230,8 +244,12 @@ function Gallery({ items, label, priority = false }) {
 
   return (
     <section className="gallery" aria-label={label} aria-roledescription="carousel"
+      aria-description={multiple ? 'Use the left and right arrow keys to change slides.' : undefined}
+      onPointerEnter={event => { if (event.pointerType === 'mouse') setHovered(true); }}
+      onPointerLeave={() => setHovered(false)}
+      onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
       tabIndex={multiple ? 0 : undefined} onKeyDown={event => {
-        if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+        if (!multiple || (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight')) return;
         event.preventDefault();
         if (event.key === 'ArrowLeft') previous();
         else advance();
@@ -257,16 +275,6 @@ function Gallery({ items, label, priority = false }) {
           <img src={gardenPreview} alt="" loading="lazy" decoding="async" />
         )}
       </div>
-      {(multiple || slide.kind === 'video') && (
-        <div className="gallerynav">
-          <div className="gallery-actions">
-            {multiple && <button type="button" aria-label="Previous slide" onClick={previous}>‹</button>}
-            <button type="button" className="gallery-pause" onClick={() => setPaused(value => !value)}
-              aria-label={paused ? 'Play slideshow' : 'Pause slideshow'}>{paused ? '▶' : 'Ⅱ'}</button>
-            {multiple && <button type="button" aria-label="Next slide" onClick={advance}>›</button>}
-          </div>
-        </div>
-      )}
     </section>
   );
 }
@@ -281,10 +289,16 @@ function PlantCatalog() {
     <section className="section catalog" aria-labelledby="catalog-title">
       <div className="catalog-heading">
         <div>
-          <h1 id="catalog-title">Plant collection</h1>
+          <h1 id="catalog-title"><BrandIcon name="botanical-garden" />Plant collection</h1>
           <p>Search by English, Hindi or botanical name, or enter a plaque ID.</p>
         </div>
-        <p className="catalog-note"><ScanIcon /> Get Full details and description by visiting the garden.</p>
+        <p className="catalog-note">
+          <span className="catalog-note-icon"><ScanIcon /></span>
+          <span>
+            <strong>Get full details and descriptions by visiting the garden.</strong>
+            <span>Scan the QR code on a plant’s plaque to read its guide.</span>
+          </span>
+        </p>
       </div>
       <div className="catalog-toolbar">
         <label className="catalog-search">
@@ -402,6 +416,31 @@ function Journey() {
   );
 }
 
+function GardenVlogs() {
+  const [videos] = useLoad('/garden-vlogs');
+  return (
+    <section className="section garden-vlogs" aria-labelledby="garden-vlogs-title">
+      <div className="vlog-heading">
+        <h2 id="garden-vlogs-title"><BrandIcon name="botanical-garden" />Garden vlogs</h2>
+        <a className="btn outline" href={'https://www.youtube.com/playlist?list=' + gardenPlaylist}>View on YouTube <span aria-hidden="true">↗</span></a>
+      </div>
+      <ul className="vlog-grid">
+        {(videos || gardenVlogFallback).map(({ id, title, author }) => (
+          <li key={id}>
+            <a className="vlog-card" href={'https://www.youtube.com/watch?v=' + id}>
+              <span className="vlog-thumbnail">
+                <img src={`https://i.ytimg.com/vi/${id}/mqdefault.jpg`} alt="" width="320" height="180" loading="lazy" decoding="async" />
+                <span className="vlog-play" aria-hidden="true" />
+              </span>
+              <span className="vlog-copy"><strong dir="auto">{title}</strong><span>{author || 'Mahashakti Ayurved'}</span></span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 function About({ about, gallery, blog }) {
   const carousels = [['garden', gallery], ['blog', blog]].filter(([, items]) => items.length > 0);
   return (
@@ -465,14 +504,7 @@ function About({ about, gallery, blog }) {
           </div>
         </div>
       </section>
-      <section className="section care-team" aria-labelledby="care-team-title">
-        <h2 id="care-team-title"><BrandIcon name="bams-doctors" />Ayurvedic care team</h2>
-        <ul>
-          {doctors.map(([doctor, registration]) => (
-            <li key={doctor} {...cardPress}><strong>{doctor}</strong><span>BAMS</span><span>Registration no. {registration}</span></li>
-          ))}
-        </ul>
-      </section>
+      <GardenVlogs />
       {carousels.length > 0 && (
         <div className="section about-media">
           {carousels.map(([placement, items]) => (
@@ -483,14 +515,22 @@ function About({ about, gallery, blog }) {
           ))}
         </div>
       )}
-      <section className="about-visit" aria-labelledby="about-visit-title">
-        <div>
-          <h2 id="about-visit-title">Visit the botanical garden</h2>
-          <p>Walk through the collection and scan the plant labels to read their guides.</p>
-        </div>
-        <a className="btn light" href="#get-in-touch">Contact us <span aria-hidden="true">↓</span></a>
-      </section>
     </>
+  );
+}
+
+function GardenVisit() {
+  return (
+    <section className="garden-visit" aria-labelledby="garden-visit-title">
+      <div className="garden-visit-copy">
+        <BrandIcon name="booking" />
+        <div>
+          <h2 id="garden-visit-title">Plan your garden visit</h2>
+          <p>Ram Nagar, Budhni, Madhya Pradesh</p>
+        </div>
+      </div>
+      <a className="btn" href={gardenPhone}>Call for visit details</a>
+    </section>
   );
 }
 
@@ -502,23 +542,25 @@ function PublicFooter() {
           <div className="footer-company">
             <a href="/"><img src="/brand/garden-logo.webp" alt="Mahashakti Ayurved Botanical Garden" width="62" height="62" loading="lazy" /></a>
             <p>Ayurvedic heritage from Narmadapuram since 1990. One family brings together manufacturing, consultation, physiotherapy and a botanical garden.</p>
+            <div className="footer-social">
+              <a className="footer-instagram" href="https://www.instagram.com/mahashaktiayurved1/" aria-label="Mahashakti Ayurved on Instagram"><span aria-hidden="true" /></a>
+              <a className="footer-facebook" href="https://www.facebook.com/mahashaktiayurvedandpanchakramcenter?mibextid=LQQJ4d" aria-label="Mahashakti Ayurved on Facebook"><span aria-hidden="true">f</span></a>
+              <a className="footer-youtube" href={youtubeChannel} aria-label="Mahashakti Ayurved on YouTube"><span aria-hidden="true" /></a>
+            </div>
           </div>
           <div className="footer-contact">
             <h2 id="get-in-touch" tabIndex={-1}><BrandIcon name="booking" />Get in touch</h2>
             <address>
-              <a href="tel:+919179947980">+91 91799 47980</a>
-              <a href="mailto:mahashaktiayur300@gmail.com">mahashaktiayur300@gmail.com</a>
+              <div className="footer-contact-links">
+                <a href={gardenPhone}>+91 91799 47980</a>
+                <a href="mailto:mahashaktiayur300@gmail.com">mahashaktiayur300@gmail.com</a>
+              </div>
               <div className="footer-garden-address">
                 <strong>Garden address</strong>
                 <span>Village Ram Nagar, Tehsil Budhni, District Sehore, PIN Code 466445, Madhya Pradesh</span>
                 <span lang="hi">ग्राम राम नगर, तहसील बुधनी, जिला सीहोर, पिन कोड 466445, मध्य प्रदेश</span>
               </div>
             </address>
-            <div className="footer-social">
-              <a className="footer-instagram" href="https://www.instagram.com/mahashaktiayurved1/" aria-label="Mahashakti Ayurved on Instagram"><span aria-hidden="true" /></a>
-              <a className="footer-facebook" href="https://www.facebook.com/mahashaktiayurvedandpanchakramcenter?mibextid=LQQJ4d" aria-label="Mahashakti Ayurved on Facebook"><span aria-hidden="true">f</span></a>
-              <a className="footer-youtube" href="https://www.youtube.com/@mahashaktiayurved5090" aria-label="Mahashakti Ayurved on YouTube"><span aria-hidden="true" /></a>
-            </div>
           </div>
         </div>
         <div className="footer-legal">
@@ -568,6 +610,7 @@ function Public({ route }) {
         {route === '/about' ? <About about={about} gallery={site?.carousels?.garden || []} blog={site?.carousels?.blog || []} />
           : route === '/plants' ? <PlantCatalog />
           : <Home introduction={introduction} gallery={site?.carousels?.home || []} />}
+        {(route === '/plants' || route === '/about') && <GardenVisit />}
       </main>
       <PublicFooter />
     </div>
