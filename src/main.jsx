@@ -16,10 +16,10 @@ const gardenPhoto = '/brand/garden.webp';
 const gardenPreview = '/brand/garden-preview.webp';
 const gardenImage = { src: gardenPreview, srcSet: `${gardenPreview} 640w, ${gardenPhoto} 1200w` };
 const facilities = [
-  { id: 'garden', src: gardenPhoto, caption: 'Mahashakti Botanical Garden', icon: 'botanical-garden' },
-  { id: 'hospital', src: '/brand/hospital.webp', caption: 'Chikitsa Evam Panchkarma Kendra', icon: 'panchakarma' },
-  { id: 'physio', src: '/brand/physio.webp', caption: 'Advanced Physiotherapy Centre', icon: 'bams-doctors' },
-  { id: 'entrance', src: '/brand/entrance.webp', caption: 'Ayurvedic manufacturing unit', icon: 'licensed-unit' },
+  { id: 'garden', src: gardenPhoto, caption: 'Mahashakti Botanical Garden', icon: 'botanical-garden', description: 'Discover medicinal plants and their traditional uses in our living collection.' },
+  { id: 'hospital', src: '/brand/hospital.webp', caption: 'Chikitsa Evam Panchkarma Kendra', icon: 'panchakarma', description: 'Ayurvedic consultations and traditional Panchkarma services.' },
+  { id: 'physio', src: '/brand/physio.webp', caption: 'Advanced Physiotherapy Centre', icon: 'bams-doctors', description: 'A dedicated centre for physiotherapy and movement rehabilitation.' },
+  { id: 'entrance', src: '/brand/entrance.webp', caption: 'Ayurvedic manufacturing unit', icon: 'licensed-unit', description: 'Where Mahashakti’s Ayurvedic medicines and formulations are prepared.' },
 ];
 const [gardenFacility, hospital, physiotherapy, manufacturing] = facilities;
 
@@ -62,6 +62,19 @@ function ScanIcon() {
 
 function YouTubeIcon() {
   return <span className="youtube-mark" aria-hidden="true" />;
+}
+
+const lineIcons = {
+  calendar: <><rect x="3" y="5" width="18" height="16" rx="3" /><path d="M7 3v4m10-4v4M3 10h18m-13 5 2 2 5-5" /></>,
+  phone: <path d="M8 3H5a2 2 0 0 0-2 2c0 8.8 7.2 16 16 16a2 2 0 0 0 2-2v-3l-5-2-2 3a13 13 0 0 1-7-7l3-2-2-5Z" />,
+  mail: <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 7 9 6 9-6" /></>,
+  location: <><path d="M20 10c0 6-8 11-8 11S4 16 4 10a8 8 0 1 1 16 0Z" /><circle cx="12" cy="10" r="2.5" /></>,
+  expand: <path d="M8 3H3v5m13-5h5v5m0 8v5h-5M3 16v5h5" />,
+  close: <path d="m6 6 12 12m0-12L6 18" />,
+};
+
+function LineIcon({ name }) {
+  return <svg className="line-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{lineIcons[name]}</svg>;
 }
 
 function NavigationDrawer({ route }) {
@@ -149,7 +162,7 @@ function galleryImage(slide) {
   return slide.src ? { src: slide.src } : imageSource(slide.file_key, featureWidths);
 }
 
-function GallerySlide({ slide, nextSlide, onAdvance, paused, priority, label }) {
+function GallerySlide({ slide, nextSlide, onAdvance, paused, priority, label, interval, onExpand }) {
   const [imageLoaded, setImageLoaded] = useState(false);
   const [videoPlaying, setVideoPlaying] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -160,9 +173,9 @@ function GallerySlide({ slide, nextSlide, onAdvance, paused, priority, label }) 
 
   useEffect(() => {
     if (paused || !canAdvance || (!imageLoaded && !failed)) return;
-    const timer = setTimeout(onAdvance, 3000);
+    const timer = setTimeout(onAdvance, interval);
     return () => clearTimeout(timer);
-  }, [canAdvance, imageLoaded, failed, onAdvance, paused]);
+  }, [canAdvance, imageLoaded, failed, onAdvance, paused, interval]);
 
   useEffect(() => {
     if (paused) video.current?.pause();
@@ -202,21 +215,67 @@ function GallerySlide({ slide, nextSlide, onAdvance, paused, priority, label }) 
             decoding="async" onLoad={() => setImageLoaded(true)} onError={() => setFailed(true)} />
         )}
       <figcaption>{slide.code && <span>{slide.code}</span>}{slide.caption || label}</figcaption>
+      {onExpand && !failed && slide.kind !== 'video' && (
+        <button type="button" className="gallery-expand" onClick={onExpand} aria-label={'View full image: ' + (slide.caption || label)}>
+          <span className="gallery-expand-icon"><LineIcon name="expand" /></span>
+        </button>
+      )}
     </figure>
   );
 }
 
 const firstGallerySlide = items => Math.max(0, items.findIndex(item => item.kind === 'video'));
 
-function Gallery({ items, label, priority = false }) {
+function GalleryLightbox({ slide, label, onClose }) {
+  const dialog = useRef(null);
+  const image = useRef(null);
+  const stage = useRef(null);
+  const [zoomWidth, setZoomWidth] = useState(0);
+  const [loaded, setLoaded] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const caption = slide.caption || label;
+
+  useEffect(() => {
+    dialog.current?.showModal();
+  }, []);
+
+  function toggleZoom() {
+    if (zoomWidth) {
+      setZoomWidth(0);
+      stage.current?.scrollTo(0, 0);
+    } else if (image.current) {
+      setZoomWidth(Math.max(image.current.naturalWidth, image.current.getBoundingClientRect().width * 2));
+    }
+  }
+
+  return (
+    <dialog className="gallery-lightbox" ref={dialog} aria-label={label + ' image viewer'} onClose={onClose}>
+      <div className="lightbox-toolbar">
+        <p>{caption}</p>
+        <div className="lightbox-actions">
+          <button type="button" disabled={!loaded || failed} aria-pressed={Boolean(zoomWidth)} onClick={toggleZoom}>{zoomWidth ? 'Fit image' : 'Zoom in'}</button>
+          <button type="button" className="lightbox-close" autoFocus aria-label="Close image viewer" onClick={() => dialog.current?.close()}><LineIcon name="close" /></button>
+        </div>
+      </div>
+      <div ref={stage} className={'lightbox-stage' + (zoomWidth ? ' is-zoomed' : '')} tabIndex={zoomWidth ? 0 : undefined} aria-label={zoomWidth ? 'Zoomed image, scroll to explore' : undefined}>
+        {failed ? <p role="status">Image unavailable.</p> : <img ref={image} src={slide.src || media(slide.file_key)} alt={caption}
+          style={zoomWidth ? { width: zoomWidth } : undefined} decoding="async" onLoad={() => setLoaded(true)} onError={() => setFailed(true)} />}
+      </div>
+    </dialog>
+  );
+}
+
+function Gallery({ items, label, priority = false, interval = 3000, expandable = false }) {
   const initialIndex = firstGallerySlide(items);
   const [index, setIndex] = useState(initialIndex);
   const [reduceMotion, setReduceMotion] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
   const [started, setStarted] = useState(priority);
+  const [expandedSlide, setExpandedSlide] = useState(null);
   const frame = useRef(null);
   const swipeStart = useRef(null);
+  const didSwipe = useRef(false);
   const current = index % items.length;
   const slide = items[current];
   const advance = useCallback(() => {
@@ -224,7 +283,7 @@ function Gallery({ items, label, priority = false }) {
   }, [current, items.length]);
   const previous = () => setIndex((current + items.length - 1) % items.length);
   const multiple = items.length > 1;
-  const paused = reduceMotion || hovered || focused;
+  const paused = reduceMotion || hovered || focused || Boolean(expandedSlide);
 
   useEffect(() => {
     const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -247,18 +306,22 @@ function Gallery({ items, label, priority = false }) {
   }, [started]);
 
   return (
+    <>
     <section className="gallery" aria-label={label} aria-roledescription="carousel"
       aria-description={multiple ? 'Use the left and right arrow keys to change slides.' : undefined}
       onPointerEnter={event => { if (event.pointerType === 'mouse') setHovered(true); }}
       onPointerLeave={() => setHovered(false)}
-      onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
+      onFocus={event => setFocused(event.target.matches(':focus-visible'))} onBlur={() => setFocused(false)}
       tabIndex={multiple ? 0 : undefined} onKeyDown={event => {
         if (!multiple || (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight')) return;
         event.preventDefault();
         if (event.key === 'ArrowLeft') previous();
         else advance();
       }}>
-      <div ref={frame} className="gallery-frame" onTouchStart={event => {
+      <div ref={frame} className="gallery-frame" onPointerDown={event => {
+        if (event.pointerType !== 'touch') didSwipe.current = false;
+      }} onTouchStart={event => {
+        didSwipe.current = false;
         const touch = event.changedTouches[0];
         swipeStart.current = [touch.clientX, touch.clientY];
       }} onTouchEnd={event => {
@@ -268,18 +331,25 @@ function Gallery({ items, label, priority = false }) {
         const vertical = touch.clientY - swipeStart.current[1];
         swipeStart.current = null;
         if (Math.abs(distance) <= 45 || Math.abs(distance) <= Math.abs(vertical)) return;
+        didSwipe.current = true;
         if (distance > 0) previous();
         else advance();
       }}>
         {started ? (
           <GallerySlide key={slide.id || slide.file_key} slide={slide}
             nextSlide={multiple ? items[(current + 1) % items.length] : undefined}
-            onAdvance={advance} paused={paused} priority={priority} label={label} />
+            onAdvance={advance} paused={paused} priority={priority} label={label} interval={interval}
+            onExpand={expandable ? event => {
+              if (didSwipe.current && event.detail !== 0) { didSwipe.current = false; return; }
+              setExpandedSlide(slide);
+            } : undefined} />
         ) : (
           <img src={gardenPreview} alt="" loading="lazy" decoding="async" />
         )}
       </div>
     </section>
+    {expandedSlide && <GalleryLightbox slide={expandedSlide} label={label} onClose={() => setExpandedSlide(null)} />}
+    </>
   );
 }
 
@@ -355,7 +425,7 @@ function Home({ introduction, gallery }) {
             <p className="hero-intro">{introduction || 'Explore our collection of herbal and Ayurvedic plants. In the garden, scan a plant’s QR label to read its full guide on your phone.'}</p>
             <div className="hero-actions">
               <a className="btn light leaf-button" href="/plants">Explore the collection <span aria-hidden="true">→</span></a>
-              <a className="btn hero-secondary" href="/about">About the garden</a>
+              <a className="btn hero-secondary" href={gardenPhone}><LineIcon name="calendar" />Plan a visit</a>
             </div>
           </div>
           <div className="hero-visual">
@@ -429,7 +499,7 @@ function GardenVlogs() {
         <a className="btn outline youtube-link" href={'https://www.youtube.com/playlist?list=' + gardenPlaylist}><YouTubeIcon />YouTube <span aria-hidden="true">↗</span></a>
       </div>
       <ul className="vlog-grid">
-        {(videos || gardenVlogFallback).map(({ id, title, author }) => (
+        {(videos || gardenVlogFallback).slice(0, 3).map(({ id, title, author }) => (
           <li key={id}>
             <a className="vlog-card" href={'https://www.youtube.com/watch?v=' + id}>
               <span className="vlog-thumbnail">
@@ -497,11 +567,12 @@ function About({ about, gallery, blog }) {
           <h2 id="facilities-title">Mahashakti facilities</h2>
           <div className="facility-grid">
             {[manufacturing, gardenFacility, hospital, physiotherapy].map(facility => (
-              <article className="facility" key={facility.id} {...cardPress}>
+              <article className={'facility facility-' + facility.id} key={facility.id} {...cardPress}>
                 <div className="facility-photo"><img loading="lazy" decoding="async" src={facility.src} alt="" /></div>
                 <div className="facility-copy">
                   <span className="facility-icon"><BrandIcon name={facility.icon} /></span>
                   <h3>{facility.caption}</h3>
+                  <p>{facility.description}</p>
                 </div>
               </article>
             ))}
@@ -514,7 +585,7 @@ function About({ about, gallery, blog }) {
           {carousels.map(([placement, items]) => (
             <section className="about-gallery" key={placement} aria-labelledby={placement + '-gallery-title'}>
               <h2 id={placement + '-gallery-title'}>{carouselLabels[placement]}</h2>
-              <Gallery items={items} label={carouselLabels[placement]} />
+              <Gallery items={items} label={carouselLabels[placement]} interval={placement === 'blog' ? 10_000 : 5_000} expandable />
             </section>
           ))}
         </div>
@@ -552,29 +623,28 @@ function PublicFooter() {
     <footer className="public-footer">
       <div className="footer-inner">
         <div className="footer-columns">
-          <div className="footer-company">
-            <a href="/"><img src="/brand/garden-logo.webp" alt="Mahashakti Ayurved Botanical Garden" width="62" height="62" loading="lazy" /></a>
-            <p>Ayurvedic heritage from Narmadapuram since 1990. One family brings together manufacturing, consultation, physiotherapy and a botanical garden.</p>
+          <section className="footer-social-column" aria-labelledby="footer-social-title">
+            <h2 id="footer-social-title">Follow us</h2>
             <div className="footer-social">
               <a className="footer-instagram" href="https://www.instagram.com/mahashaktiayurved1/" aria-label="Mahashakti Ayurved on Instagram"><span aria-hidden="true" /></a>
               <a className="footer-facebook" href="https://www.facebook.com/mahashaktiayurvedandpanchakramcenter?mibextid=LQQJ4d" aria-label="Mahashakti Ayurved on Facebook"><span aria-hidden="true">f</span></a>
               <a className="footer-youtube" href={youtubeChannel} aria-label="Mahashakti Ayurved on YouTube"><span aria-hidden="true" /></a>
             </div>
-          </div>
-          <div className="footer-contact">
-            <h2 id="get-in-touch" tabIndex={-1}><BrandIcon name="booking" />Get in touch</h2>
-            <address>
-              <div className="footer-contact-links">
-                <a href={gardenPhone}>+91 91799 47980</a>
-                <a href="mailto:mahashaktiayur300@gmail.com">mahashaktiayur300@gmail.com</a>
-              </div>
-              <div className="footer-garden-address">
-                <strong>Garden address</strong>
-                <span>Village Ram Nagar, Tehsil Budhni, District Sehore, PIN Code 466445, Madhya Pradesh</span>
-                <span lang="hi">ग्राम राम नगर, तहसील बुधनी, जिला सीहोर, पिन कोड 466445, मध्य प्रदेश</span>
-              </div>
+          </section>
+          <section className="footer-contact" aria-labelledby="get-in-touch">
+            <h2 id="get-in-touch" tabIndex={-1}>Get in touch</h2>
+            <address className="footer-contact-links">
+              <a href={gardenPhone}><span className="footer-icon"><LineIcon name="phone" /></span><span>+91 91799 47980</span></a>
+              <a href="mailto:mahashaktiayur300@gmail.com"><span className="footer-icon"><LineIcon name="mail" /></span><span>mahashaktiayur300@gmail.com</span></a>
             </address>
-          </div>
+          </section>
+          <section className="footer-address" aria-labelledby="footer-address-title">
+            <h2 id="footer-address-title">Garden address</h2>
+            <address className="footer-garden-address">
+              <span className="footer-icon"><LineIcon name="location" /></span>
+              <span>Village Ram Nagar, Tehsil Budhni, District Sehore, PIN Code 466445, Madhya Pradesh</span>
+            </address>
+          </section>
         </div>
         <div className="footer-legal">
           <p>© Mahashakti Ayurved Pvt. Ltd. · Mfg. Lic. No. 25/D/18/06 · Industrial Area, Narmadapuram, Madhya Pradesh 461001</p>
