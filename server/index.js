@@ -67,7 +67,7 @@ app.get('/media/thumb/v1/:size/:key', serveImageVariant(storage));
 app.get('/media/gallery/v1/video/:key', galleryAssets.serveVideo);
 app.get('/media/gallery/v1/poster/:key', galleryAssets.servePoster);
 app.use('/media', async (req, res, next) => {
-  if (req.method === 'GET' || req.method === 'HEAD') {
+  if (req.method === 'GET' || req.method === 'HEAD') { 
     await storage.recoverFile('public', req.path.slice(1));
   }
   next();
