@@ -392,15 +392,6 @@ body:has(.mobile-drawer[open]) { overflow: hidden; }
 }
 .gallery-frame video { background: var(--sage) url('/brand/garden-preview.webp') center / cover no-repeat; }
 .gallery-frame .gallery-unavailable { display: grid; place-items: center; color: var(--muted); }
-.gallery figcaption {
-  position: absolute;
-  inset: auto 0 0;
-  padding: 2.6rem 1.35rem 1.2rem;
-  background: linear-gradient(transparent, #0c1d14ed);
-  color: #faf8f3;
-  font: 500 clamp(1.2rem, 2vw, 1.65rem)/1.15 var(--serif);
-}
-.gallery figcaption span { display: block; margin-bottom: .35rem; color: #e5d6ae; font: 650 .7rem/1.2 system-ui, sans-serif; letter-spacing: .12em; }
 .about-media {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1236,7 +1227,6 @@ button.danger-button, button.danger-outline:hover:not(:disabled) { color: white;
   .hero-actions { margin-top: 1rem; gap: .5rem .8rem; }
   .hero-actions .btn { padding-inline: .65rem; font-size: .79rem; }
   .gallery-frame { aspect-ratio: 16 / 10; }
-  .gallery figcaption { font-size: 1.05rem; padding: 1.25rem .85rem .65rem; }
   .section { padding-block: 1.9rem; }
   .catalog-heading { grid-template-columns: minmax(0, 1fr); gap: .85rem; padding-bottom: 1rem; }
   .catalog-heading p { margin-top: 0; }

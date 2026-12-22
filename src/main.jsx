@@ -214,7 +214,6 @@ function GallerySlide({ slide, nextSlide, onAdvance, paused, priority, label, in
             fetchPriority={priority ? 'high' : 'auto'} alt={slide.caption || label + ' image'}
             decoding="async" onLoad={() => setImageLoaded(true)} onError={() => setFailed(true)} />
         )}
-      <figcaption>{slide.code && <span>{slide.code}</span>}{slide.caption || label}</figcaption>
       {onExpand && !failed && slide.kind !== 'video' && (
         <button type="button" className="gallery-expand" onClick={onExpand} aria-label={'View full image: ' + (slide.caption || label)}>
           <span className="gallery-expand-icon"><LineIcon name="expand" /></span>
@@ -414,7 +413,8 @@ function Home({ introduction, gallery }) {
   const specimens = (featured?.items || []).map(plant => ({
     id: 'plant-' + plant.code, code: plant.code, caption: plant.name, file_key: plant.image_key,
   }));
-  const slides = gallery.length ? gallery : specimens.length ? specimens : facilities;
+  const combinedSlides = [...gallery, ...specimens];
+  const slides = combinedSlides.length ? combinedSlides : facilities;
   const initialSlide = firstGallerySlide(slides);
   return (
     <>
@@ -435,7 +435,7 @@ function Home({ introduction, gallery }) {
         <dl className="hero-facts">
           <div><span className="hero-fact-icon"><BrandIcon name="botanical-garden" /></span><dt>3,000+ plant species</dt><dd>According to company records</dd></div>
           <div><span className="hero-fact-icon"><ScanIcon /></span><dt>On-site QR guides</dt><dd>Scan a label during your visit</dd></div>
-          <div><span className="hero-fact-icon"><BrandIcon name="licensed-unit" /></span><dt>Since 1990</dt><dd>Mahashakti's Ayurvedic heritage</dd></div>
+          <div><span className="hero-fact-icon"><BrandIcon name="since-1990" /></span><dt>Since 1990</dt><dd>Mahashakti's Ayurvedic heritage</dd></div>
         </dl>
       </section>
       <section className="section featured-section">

@@ -477,9 +477,8 @@ export default function Admin({ brand }) {
                 <label>Caption<input name="caption" maxLength={255} /></label>
                 <button disabled={busy}>{busy ? 'Uploading…' : 'Upload media'}</button>
               </form>
-              {site.carousels[carousel].length === 0 && <p>{carousel === 'home'
-                ? 'The home carousel uses featured plants or facility photos until you upload media here.'
-                : 'Upload media to show this carousel on About Us.'}</p>}
+              {carousel === 'home' ? <p>Home carousel displays uploaded media alongside featured plant photos automatically.</p>
+                : site.carousels[carousel].length === 0 && <p>Upload media to show this carousel on About Us.</p>}
               {site.carousels[carousel].map(item => (
                 <div className="mediaitem" key={item.id}>
                   {item.kind === 'image' ? <img src={media(item.file_key)} alt="" loading="lazy" /> : <video src={media(item.file_key)} controls preload="metadata" />}

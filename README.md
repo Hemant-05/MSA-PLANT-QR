@@ -1,6 +1,6 @@
 # Mahashakti Ayurved Botanical Garden
 
-The site uses React, Vite, Tailwind, Express and MySQL. The Home, Plants, About Us, QR plant guide and admin pages share the Mahashakti design. The Home carousel uses the supplied facility photos until an administrator uploads gallery media.
+The site uses React, Vite, Tailwind, Express and MySQL. The Home, Plants, About Us, QR plant guide and admin pages share the Mahashakti design. The Home carousel combines administrator-uploaded gallery media and featured plant photos, falling back to the supplied facility photos only when neither is available.
 
 ## Local setup
 1. Install Node 22+ and MySQL 8. Create a database and import `schema.sql` once.
