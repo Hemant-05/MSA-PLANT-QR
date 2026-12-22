@@ -469,10 +469,10 @@ export default function Admin({ brand }) {
                 })(event);
               }}>
                 {carousel !== 'blog' && (
-                  <label>Media type<select name="kind"><option value="image">Image</option><option value="video">Video (MP4)</option></select></label>
+                  <label>Media type<select name="kind"><option value="image">Image (including GIF)</option><option value="video">Video (MP4)</option></select></label>
                 )}
                 <label>{carousel === 'blog' ? 'Image file' : 'Media file'}
-                  <input name="file" type="file" accept={carousel === 'blog' ? 'image/jpeg,image/png,image/webp' : 'image/jpeg,image/png,image/webp,video/mp4'} required />
+                  <input name="file" type="file" accept={carousel === 'blog' ? 'image/jpeg,image/png,image/webp,image/gif,.gif' : 'image/jpeg,image/png,image/webp,image/gif,.gif,video/mp4'} required />
                 </label>
                 <label>Caption<input name="caption" maxLength={255} /></label>
                 <button disabled={busy}>{busy ? 'Uploading…' : 'Upload media'}</button>
@@ -483,7 +483,7 @@ export default function Admin({ brand }) {
               {site.carousels[carousel].map(item => (
                 <div className="mediaitem" key={item.id}>
                   {item.kind === 'image' ? <img src={media(item.file_key)} alt="" loading="lazy" /> : <video src={media(item.file_key)} controls preload="metadata" />}
-                  <span>{item.caption || (item.kind === 'image' ? 'Image' : 'Video')}</span>
+                  <span>{item.caption || (item.kind === 'image' ? (/\.gif$/i.test(item.file_key) ? 'GIF' : 'Image') : 'Video')}</span>
                   <button className="outline" disabled={busy} onClick={() => run(() => api('/admin/gallery/' + carousel + '/' + item.id, { method: 'DELETE' }), {
                     message: 'Media removed from ' + carouselLabels[carousel] + '.',
                   })}>Remove</button>

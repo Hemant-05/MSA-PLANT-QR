@@ -17,7 +17,7 @@ The site uses React, Vite, Tailwind, Express and MySQL. The Home, Plants, About 
 4. To update an existing PDF, select **Edit**, upload the replacement under **Replace PDF**, then save. Leave either upload blank to keep its current file. The same printed QR code opens the updated guide.
 5. To take a guide offline, edit the plant and set **Visibility** to **Archived**. Set it back to **Published** to restore the same link.
 
-Use **Website content** to update the homepage introduction and About text. In **Carousels**, choose **Home page**, **Garden gallery**, or **Blog** to upload and remove media for that carousel. Home page and Garden gallery accept images and MP4 clips. Blog accepts images.
+Use **Website content** to update the homepage introduction and About text. In **Carousels**, choose **Home page**, **Garden gallery**, or **Blog** to upload and remove media for that carousel. All three accept JPG, PNG, WebP and animated GIF images; Home page and Garden gallery also accept MP4 clips. To upload a GIF, select the image media type when present and choose a `.gif` file. GIFs play in their original animated format and follow the existing slide interval. No database migration is needed for GIF support.
 
 ## Update an existing deployment
 

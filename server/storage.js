@@ -5,7 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
 const assetKeys = {
-  public: /^[a-f0-9]{48}\.(?:jpg|png|webp|mp4)$/,
+  public: /^[a-f0-9]{48}\.(?:jpg|png|webp|gif|mp4)$/,
   private: /^[a-f0-9]{48}\.pdf$/,
 };
 

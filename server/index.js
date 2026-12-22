@@ -74,7 +74,7 @@ app.use('/media', async (req, res, next) => {
 }, express.static(publicFiles, {
   index: false, dotfiles: 'deny', fallthrough: false,
   setHeaders(res, filename) {
-    if (/^[a-f0-9]{48}\.(?:jpg|png|webp|mp4)$/.test(path.basename(filename))) {
+    if (/^[a-f0-9]{48}\.(?:jpg|png|webp|gif|mp4)$/.test(path.basename(filename))) {
       res.set('Cache-Control', 'public, max-age=31536000, immutable');
     }
   },
@@ -193,8 +193,8 @@ async function removeFiles(files) {
 async function withUploads(req, work) {
   const created = [];
   let writing = false;
-  const keep = async (file, kind) => {
-    const key = await storeFile(file, kind);
+  const keep = async (file, kind, options) => {
+    const key = await storeFile(file, kind, options);
     created.push(path.join(kind === 'pdf' ? privateFiles : publicFiles, key));
     return key;
   };
@@ -215,7 +215,7 @@ async function withUploads(req, work) {
   }
 }
 
-async function storeFile(file, kind) {
+async function storeFile(file, kind, { allowGif = false } = {}) {
   if (!file) throw invalid('Upload a ' + kind + ' file.');
   const handle = await fs.open(file.path, 'r');
   const bytes = Buffer.alloc(16);
@@ -230,6 +230,7 @@ async function storeFile(file, kind) {
     if (bytes[0] === 255 && bytes[1] === 216) ext = 'jpg';
     else if (bytes.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))) ext = 'png';
     else if (bytes.toString('ascii', 0, 4) === 'RIFF' && bytes.toString('ascii', 8, 12) === 'WEBP') ext = 'webp';
+    else if (allowGif && ['GIF87a', 'GIF89a'].includes(bytes.toString('ascii', 0, 6))) ext = 'gif';
   }
   if (kind === 'video' && bytes.toString('ascii', 4, 8) === 'ftyp') ext = 'mp4';
   if (!ext) throw invalid('Unsupported ' + kind + ' format.');
@@ -520,7 +521,7 @@ app.post('/api/admin/gallery/:placement', requireCarousel, upload.single('file')
   await withUploads(req, async (keep, write) => {
     const kind = req.body?.kind === 'video' ? 'video' : 'image';
     if (placement === 'blog' && kind !== 'image') throw invalid('The Blog carousel accepts images only.');
-    const key = await keep(req.file, kind);
+    const key = await keep(req.file, kind, { allowGif: true });
     await write('INSERT INTO gallery(file_key,kind,caption,placement) VALUES(?,?,?,?)', [key, kind, String(req.body?.caption || '').slice(0, 255), placement]);
     if (kind === 'video') galleryAssets.enqueue(key);
   });

@@ -435,7 +435,7 @@ function Home({ introduction, gallery }) {
         <dl className="hero-facts">
           <div><span className="hero-fact-icon"><BrandIcon name="botanical-garden" /></span><dt>3,000+ plant species</dt><dd>According to company records</dd></div>
           <div><span className="hero-fact-icon"><ScanIcon /></span><dt>On-site QR guides</dt><dd>Scan a label during your visit</dd></div>
-          <div><span className="hero-fact-icon"><BrandIcon name="since-1990" /></span><dt>Since 1990</dt><dd>Mahashakti’s Ayurvedic heritage</dd></div>
+          <div><span className="hero-fact-icon"><BrandIcon name="licensed-unit" /></span><dt>Since 1990</dt><dd>Mahashakti's Ayurvedic heritage</dd></div>
         </dl>
       </section>
       <section className="section featured-section">
@@ -537,7 +537,7 @@ function About({ about, gallery, blog }) {
           </div>
         </div>
         <dl className="about-facts">
-          <div><BrandIcon name="since-1990" /><dt>Since 1990</dt><dd>Mahashakti’s Ayurvedic practice</dd></div>
+          <div><BrandIcon name="licensed-unit" /><dt>Since 1990</dt><dd>Mahashakti's Ayurvedic practice</dd></div>
           <div><BrandIcon name="botanical-garden" /><dt>3,000+ plant species</dt><dd>According to company records</dd></div>
           <div><BrandIcon name="bams-doctors" /><dt>Two generations</dt><dd>Family leadership</dd></div>
         </dl>
@@ -564,7 +564,7 @@ function About({ about, gallery, blog }) {
       <Journey />
       <section className="about-facilities" aria-labelledby="facilities-title">
         <div className="section">
-          <h2 id="facilities-title">Mahashakti facilities</h2>
+          <h2 id="facilities-title"><span>Mahashakti facilities</span></h2>
           <div className="facility-grid">
             {[manufacturing, gardenFacility, hospital, physiotherapy].map(facility => (
               <article className={'facility facility-' + facility.id} key={facility.id} {...cardPress}>
