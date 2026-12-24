@@ -18,6 +18,7 @@ import { qrLabelPdf, qrLabelSvg } from './qr-label.js';
 import { createPlantSchemaCheck } from './plant-schema.js';
 import { matchImportFilename, rowsFromPdfFilenames } from '../shared/import-filenames.js';
 import { carouselLabels } from '../shared/carousels.js';
+import { defaultAnnouncement, announcementMaxLength, heroImageSlots, heroImageMaxBytes } from '../shared/site-settings.js';
 
 const app = express();
 const base = new URL(process.env.BASE_URL);
@@ -175,6 +176,7 @@ async function sendPlantPdf(pdfKey, res, next) {
 }
 
 const upload = multer({ dest: staging, limits: { fileSize: 100 * 1024 * 1024, files: 2 } });
+const heroUpload = multer({ dest: staging, limits: { fileSize: heroImageMaxBytes, files: 1, fields: 0 } }).single('file');
 const plantUpload = upload.fields([{ name: 'image', maxCount: 1 }, { name: 'pdf', maxCount: 1 }]);
 const maxCsvSize = 2 * 1024 * 1024;
 const maxImportSize = 44 * 1024 * 1024;
@@ -476,13 +478,76 @@ app.post('/api/admin/import', requirePlantSchema, (req, res, next) => {
 });
 
 app.put('/api/admin/site', async (req, res) => {
-  const { title, about, intro } = req.body || {};
+  const { title, about, intro, banner_text: bannerText } = req.body || {};
   if (typeof title !== 'string' || !title.trim() || title.trim().length > 255 ||
       typeof about !== 'string' || typeof intro !== 'string' ||
       Buffer.byteLength(about) > 65535 || Buffer.byteLength(intro) > 65535) {
     return fail(res, 'Enter a site title and valid content.');
   }
-  await query('UPDATE settings SET title=?,about=?,intro=? WHERE id=1', [title.trim(), about, intro]);
+  const values = [title.trim(), about, intro];
+  const saveOriginal = () => query('UPDATE settings SET title=?,about=?,intro=? WHERE id=1', values);
+  if (bannerText === undefined) {
+    await saveOriginal();
+    return res.json({ ok: true });
+  }
+  if (typeof bannerText !== 'string' || bannerText.length > announcementMaxLength) {
+    return fail(res, `The announcement banner must be ${announcementMaxLength} characters or fewer.`);
+  }
+  const banner = bannerText.trim();
+  const save = () => query('UPDATE settings SET title=?,about=?,intro=?,banner_text=? WHERE id=1', [...values, banner]);
+  try {
+    await save();
+  } catch (error) {
+    if (error.code !== 'ER_BAD_FIELD_ERROR') throw error;
+    try {
+      await query("ALTER TABLE settings ADD COLUMN banner_text VARCHAR(120) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'Welcome to Mahashakti Botanical Garden'");
+    } catch (migrationError) {
+      if (['ER_TABLEACCESS_DENIED_ERROR', 'ER_DBACCESS_DENIED_ERROR', 'ER_SPECIFIC_ACCESS_DENIED_ERROR', 'ER_COLUMNACCESS_DENIED_ERROR'].includes(migrationError.code)) {
+        // Keep the existing content editor usable if the default announcement was not changed.
+        if (banner === defaultAnnouncement) {
+          await saveOriginal();
+          return res.json({ ok: true });
+        }
+        return fail(res, 'To change the announcement banner, run migrations/003-site-announcement.sql in Hostinger phpMyAdmin, then retry.', 503);
+      }
+      if (migrationError.code !== 'ER_DUP_FIELDNAME') throw migrationError;
+    }
+    await save();
+  }
+  res.json({ ok: true });
+});
+
+async function requireHeroImageSlot(req, res, next) {
+  if (!Object.hasOwn(heroImageSlots, req.params.slot)) return fail(res, 'Image slot not found.', 404);
+  const { field } = heroImageSlots[req.params.slot];
+  req.heroImageField = field;
+  try {
+    await query(`SELECT ${field} FROM settings LIMIT 0`);
+  } catch (error) {
+    if (error.code !== 'ER_BAD_FIELD_ERROR') throw error;
+    try {
+      await query(`ALTER TABLE settings ADD COLUMN ${field} VARCHAR(100) NULL DEFAULT NULL`);
+    } catch (migrationError) {
+      if (['ER_TABLEACCESS_DENIED_ERROR', 'ER_DBACCESS_DENIED_ERROR', 'ER_SPECIFIC_ACCESS_DENIED_ERROR', 'ER_COLUMNACCESS_DENIED_ERROR'].includes(migrationError.code)) {
+        return fail(res, 'To manage hero images, run migrations/004-site-hero-images.sql in Hostinger phpMyAdmin (only missing columns), then retry.', 503);
+      }
+      if (migrationError.code !== 'ER_DUP_FIELDNAME') throw migrationError;
+    }
+  }
+  next();
+}
+
+app.put('/api/admin/site/images/:slot', requireHeroImageSlot, heroUpload, async (req, res) => {
+  await withUploads(req, async (keep, write) => {
+    const key = await keep(req.file, 'image');
+    await write(`UPDATE settings SET ${req.heroImageField}=? WHERE id=1`, [key]);
+  });
+  res.json({ ok: true });
+});
+
+app.delete('/api/admin/site/images/:slot', requireHeroImageSlot, async (req, res) => {
+  // Clear only the setting. The original uploads are retained in persistent storage.
+  await query(`UPDATE settings SET ${req.heroImageField}=NULL WHERE id=1`);
   res.json({ ok: true });
 });
 

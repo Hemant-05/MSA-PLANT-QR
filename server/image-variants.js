@@ -3,7 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 
 const imageKey = /^[a-f0-9]{48}\.(?:jpg|png|webp)$/;
-const sizes = new Set(['320', '640', '1200']);
+const sizes = new Set(['320', '640', '1200', '1600']);
 const immutable = { maxAge: '1y', immutable: true };
 
 export function serveImageVariant(storage) {

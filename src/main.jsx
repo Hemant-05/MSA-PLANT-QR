@@ -2,6 +2,7 @@ import React, { lazy, Suspense, useCallback, useEffect, useRef, useState } from 
 import { createRoot } from 'react-dom/client';
 import { imageSource, media, useLoad } from './api.js';
 import { carouselLabels } from '../shared/carousels.js';
+import { defaultAnnouncement } from '../shared/site-settings.js';
 import { gardenPlaylist, gardenVlogFallback, youtubeChannel } from '../shared/garden-vlogs.js';
 import { plantPhotoHue } from './plant-color.js';
 import './style.css';
@@ -10,7 +11,8 @@ const Admin = lazy(() => import('./admin.jsx'));
 const cardWidths = [320, 640];
 const featureWidths = [640, 1200];
 const gardenName = 'Botanical Garden';
-const gardenPhone = 'tel:+919179947980';
+const gardenPhoneNumber = '+91 9880264227';
+const gardenPhone = 'tel:' + gardenPhoneNumber.replace(/\s/g, '');
 const navigation = [['/', 'Home'], ['/plants', 'Plants'], ['/about', 'About Us']];
 const gardenPhoto = '/brand/garden.webp';
 const gardenPreview = '/brand/garden-preview.webp';
@@ -65,6 +67,7 @@ function YouTubeIcon() {
 }
 
 const lineIcons = {
+  leaf: <><path d="M20 4C12 4 5 8 5 15a5 5 0 0 0 5 5c7 0 11-7 10-16Z" /><path d="M3 21 14 10" /></>,
   calendar: <><rect x="3" y="5" width="18" height="16" rx="3" /><path d="M7 3v4m10-4v4M3 10h18m-13 5 2 2 5-5" /></>,
   phone: <path d="M8 3H5a2 2 0 0 0-2 2c0 8.8 7.2 16 16 16a2 2 0 0 0 2-2v-3l-5-2-2 3a13 13 0 0 1-7-7l3-2-2-5Z" />,
   mail: <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 7 9 6 9-6" /></>,
@@ -408,7 +411,7 @@ function PlantCatalog() {
   );
 }
 
-function Home({ introduction, gallery }) {
+function Home({ introduction, gallery, backgroundKey }) {
   const [featured, error] = useLoad('/plants?featured=1');
   const specimens = (featured?.items || []).map(plant => ({
     id: 'plant-' + plant.code, code: plant.code, caption: plant.name, file_key: plant.image_key,
@@ -416,9 +419,13 @@ function Home({ introduction, gallery }) {
   const combinedSlides = [...gallery, ...specimens];
   const slides = combinedSlides.length ? combinedSlides : facilities;
   const initialSlide = firstGallerySlide(slides);
+  const heroStyle = backgroundKey ? {
+    '--custom-hero-photo': `url("${imageSource(backgroundKey, [1600]).src}")`,
+    '--custom-hero-photo-mobile': `url("${imageSource(backgroundKey, [640]).src}")`,
+  } : undefined;
   return (
     <>
-      <section className="premium-hero" aria-labelledby="hero-title">
+      <section className="premium-hero" aria-labelledby="hero-title" style={heroStyle}>
         <div className="hero-layout">
           <div className="hero-copy">
             <h1 id="hero-title">Medicinal flora of the <em>Mahashakti Garden</em></h1>
@@ -515,8 +522,14 @@ function GardenVlogs() {
   );
 }
 
-function About({ about, gallery, blog }) {
+function About({ about, gallery, blog, heroImageKey }) {
   const carousels = [['garden', gallery], ['blog', blog]].filter(([, items]) => items.length > 0);
+  const [failedHeroKey, setFailedHeroKey] = useState(null);
+  const customHero = heroImageKey && failedHeroKey !== heroImageKey;
+  const heroImage = customHero ? imageSource(heroImageKey, [640, 1200, 1600]) : {
+    src: '/brand/garden-dawn-mobile.webp',
+    srcSet: '/brand/garden-dawn-mobile.webp 768w, /brand/garden-dawn.webp 1600w',
+  };
   return (
     <>
       <section className="about-opening" aria-labelledby="about-title">
@@ -531,9 +544,10 @@ function About({ about, gallery, blog }) {
             </div>
           </div>
           <div className="about-hero-image">
-            <img src="/brand/garden-dawn-mobile.webp" srcSet="/brand/garden-dawn-mobile.webp 768w, /brand/garden-dawn.webp 1600w"
+            <img {...heroImage}
               sizes="(max-width: 800px) 92vw, (max-width: 1440px) 51vw, 750px"
-              width="1600" height="900" fetchPriority="high" decoding="async" alt="A garden path lined with labelled medicinal plants" />
+              width="1600" height="900" fetchPriority="high" decoding="async" alt={customHero ? 'Mahashakti Botanical Garden' : 'A garden path lined with labelled medicinal plants'}
+              onError={customHero ? () => setFailedHeroKey(heroImageKey) : undefined} />
           </div>
         </div>
         <dl className="about-facts">
@@ -549,17 +563,18 @@ function About({ about, gallery, blog }) {
           <p>The family brings together Ayurvedic practitioners and formulation specialists, combining traditional knowledge with contemporary formulation practices. Ashish Chouhan now continues that work across its manufacturing, consultation, physiotherapy and botanical garden operations.</p>
           <a className="about-story-link" href="#facilities-title">See our facilities <span aria-hidden="true">→</span></a>
         </div>
-        <aside className="about-mission">
+        <section className="about-mission" aria-labelledby="about-mission-title">
           <img {...gardenImage} sizes="(max-width: 800px) 90vw, 560px" width="1200" height="675"
             loading="lazy" decoding="async" alt="Entrance sign at Mahashakti Botanical Garden" />
           <div className="about-mission-copy">
             <BrandIcon name="botanical-garden" />
             <div>
-              <h3>Our mission</h3>
-              <p>Make Ayurveda easier to understand and accessible through careful ingredient selection, quality-conscious formulation and clear guidance for the people we serve.</p>
+              <h3 id="about-mission-title">Our Mission</h3>
+              <p>At Mahashakti Ayurved Botanical Garden, our mission is to conserve rare, endangered, and medicinal plants, protect biodiversity, and preserve Ayurveda’s botanical heritage for future generations.</p>
+              <p className="mission-motto"><strong>Preserving Nature Today, Protecting Life Tomorrow.</strong></p>
             </div>
           </div>
-        </aside>
+        </section>
       </section>
       <Journey />
       <section className="about-facilities" aria-labelledby="facilities-title">
@@ -634,7 +649,7 @@ function PublicFooter() {
           <section className="footer-contact" aria-labelledby="get-in-touch">
             <h2 id="get-in-touch" tabIndex={-1}>Get in touch</h2>
             <address className="footer-contact-links">
-              <a href={gardenPhone}><span className="footer-icon"><LineIcon name="phone" /></span><span>+91 91799 47980</span></a>
+              <a href={gardenPhone}><span className="footer-icon"><LineIcon name="phone" /></span><span>{gardenPhoneNumber}</span></a>
               <a href="mailto:mahashaktiayur300@gmail.com"><span className="footer-icon"><LineIcon name="mail" /></span><span>mahashaktiayur300@gmail.com</span></a>
             </address>
           </section>
@@ -648,7 +663,7 @@ function PublicFooter() {
         </div>
         <div className="footer-legal">
           <p>© Mahashakti Ayurved Pvt. Ltd. · Mfg. Lic. No. 25/D/18/06 · Industrial Area, Narmadapuram, Madhya Pradesh 461001</p>
-          <p>Plant species counts come from company records. Plant guides are for general awareness. Consult a qualified practitioner for individual advice.</p>
+          <p>Plant species counts come from company records. Plant guides are for general awareness. Consult Our qualified practitioners for individual advice.</p>
           <nav aria-label="Mahashakti online store policies">
             <span>Online store policies</span>
             <a href="https://www.mahashakti.shop/policies/privacy-policy">Privacy</a>
@@ -664,7 +679,9 @@ function PublicFooter() {
 
 function Public({ route }) {
   const [site] = useLoad('/site');
+  const header = useRef(null);
   const settings = site?.settings;
+  const announcement = settings?.banner_text ?? defaultAnnouncement;
   const name = settings?.title && settings.title !== 'Herbal Garden' ? settings.title : gardenName;
   const introduction = settings?.intro !== 'Discover our living collection of herbal and medicinal plants.' ? settings?.intro : '';
   const about = settings?.about && settings.about !== 'Our company information will be updated soon.'
@@ -679,9 +696,24 @@ function Public({ route }) {
     document.title = label && route !== '/' ? label + ' | ' + name : name;
   }, [name, route]);
 
+  useEffect(() => {
+    const element = header.current;
+    if (!element) return;
+    const updateOffset = () => element.parentElement.style.setProperty('--public-header-offset', `${element.offsetHeight + 16}px`);
+    updateOffset();
+    if (typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', updateOffset);
+      return () => window.removeEventListener('resize', updateOffset);
+    }
+    const observer = new ResizeObserver(updateOffset);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [announcement]);
+
   return (
     <div className="public-shell">
-      <header className="public-header">
+      <header className="public-header" ref={header}>
+        {announcement.trim() && <div className="site-announcement"><LineIcon name="leaf" /><span>{announcement}</span></div>}
         <div className="site-header-inner">
           <Brand />
           <nav className="desktop-navigation" aria-label="Main navigation">{links}</nav>
@@ -690,9 +722,9 @@ function Public({ route }) {
         </div>
       </header>
       <main>
-        {route === '/about' ? <About about={about} gallery={site?.carousels?.garden || []} blog={site?.carousels?.blog || []} />
+        {route === '/about' ? <About about={about} gallery={site?.carousels?.garden || []} blog={site?.carousels?.blog || []} heroImageKey={settings?.about_hero_image_key} />
           : route === '/plants' ? <PlantCatalog />
-          : <Home introduction={introduction} gallery={site?.carousels?.home || []} />}
+          : <Home introduction={introduction} gallery={site?.carousels?.home || []} backgroundKey={settings?.home_hero_image_key} />}
         <GardenVisit compact={route !== '/plants' && route !== '/about'} />
       </main>
       <PublicFooter />

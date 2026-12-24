@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { api, json, media } from './api.js';
+import { api, imageSource, json, media } from './api.js';
 import { importPlants, prepareImport, readStoredPlantNames, saveStoredPlantNames } from './bulk-import.js';
 import { carouselLabels } from '../shared/carousels.js';
+import { defaultAnnouncement, announcementMaxLength, heroImageSlots, heroImageMaxBytes } from '../shared/site-settings.js';
 
 const sections = {
   plants: 'Plant collection',
@@ -18,6 +19,52 @@ function ImportPhoto({ photo, name }) {
     return () => URL.revokeObjectURL(previewUrl);
   }, [photo]);
   return url && <img className="import-photo" src={url} alt={'Display photo for ' + name} loading="lazy" />;
+}
+
+function SiteHeroImageForm({ slot, settings, busy, run }) {
+  const { field, label, description, defaultSrc } = heroImageSlots[slot];
+  const currentKey = settings[field];
+  const formRef = React.useRef(null);
+  const [selected, setSelected] = useState(null);
+  const [previewUrl, setPreviewUrl] = useState('');
+  useEffect(() => {
+    if (!selected) { setPreviewUrl(''); return; }
+    const url = URL.createObjectURL(selected);
+    setPreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [selected]);
+  const tooLarge = selected && selected.size > heroImageMaxBytes;
+  const endpoint = '/admin/site/images/' + slot;
+  const clearSelection = () => { formRef.current?.reset(); setSelected(null); };
+  const currentSrc = currentKey ? imageSource(currentKey, [640]).src : defaultSrc;
+
+  return (
+    <form className="site-image-form" ref={formRef} onSubmit={event => {
+      event.preventDefault();
+      if (!selected || tooLarge) return;
+      const body = new FormData(event.currentTarget);
+      run(() => api(endpoint, { method: 'PUT', body }), { message: label + ' updated.', onSuccess: clearSelection });
+    }}>
+      <h3>{label}</h3>
+      <p>{description}</p>
+      <figure>
+        <img src={previewUrl || currentSrc} alt={label + (previewUrl ? ' new image preview' : ' current image')} />
+        <figcaption>{previewUrl ? 'New image preview' : currentKey ? 'Current custom image' : 'Default image'}</figcaption>
+      </figure>
+      <label>Choose {label.toLowerCase()}
+        <input name="file" type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" required disabled={busy}
+          onChange={event => setSelected(event.target.files?.[0] || null)} />
+        <small>JPG, PNG or WebP, up to 15 MB. A landscape image is recommended.</small>
+      </label>
+      {tooLarge && <p role="alert" className="notice">Choose an image of 15 MB or smaller.</p>}
+      <div className="admin-actions">
+        <button disabled={busy || !selected || Boolean(tooLarge)}>Save image</button>
+        <button type="button" className="outline" disabled={busy || !currentKey} onClick={() => run(() => api(endpoint, { method: 'DELETE' }), {
+          message: label + ' restored to default.', onSuccess: clearSelection,
+        })}>Restore default</button>
+      </div>
+    </form>
+  );
 }
 
 function PlantForm({ plant, submit, close, busy }) {
@@ -450,12 +497,21 @@ export default function Admin({ brand }) {
             </>
           )}
           {tab === 'site' && (site?.settings ? (
+            <>
             <form onSubmit={submit(data => api('/admin/site', json('PUT', Object.fromEntries(data))), { message: 'Website content saved.' })}>
               <label>Browser tab title<input name="title" maxLength={255} defaultValue={site.settings.title === 'Herbal Garden' ? 'Botanical Garden' : site.settings.title} required /></label>
+              <label>Top announcement banner<input name="banner_text" maxLength={announcementMaxLength} defaultValue={site.settings.banner_text ?? defaultAnnouncement} /><small>Leave empty to hide the banner (up to {announcementMaxLength} characters).</small></label>
               <label>Homepage introduction<textarea name="intro" defaultValue={site.settings.intro} /></label>
               <label>About the garden<textarea name="about" rows="8" defaultValue={site.settings.about === 'Our company information will be updated soon.' ? '' : site.settings.about} /></label>
               <button disabled={busy}>Save website content</button>
             </form>
+            <div className="site-image-manager">
+              <h2>Hero images</h2>
+              <div className="site-image-grid">
+                {Object.keys(heroImageSlots).map(slot => <SiteHeroImageForm key={slot} slot={slot} settings={site.settings} busy={busy} run={run} />)}
+              </div>
+            </div>
+            </>
           ) : <button disabled={busy} onClick={() => run(() => refresh(), { reload: false })}>Retry loading site settings</button>)}
           {tab === 'gallery' && (site?.carousels ? (
             <>

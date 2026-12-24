@@ -1,0 +1,2 @@
+ALTER TABLE settings ADD COLUMN home_hero_image_key VARCHAR(100) NULL DEFAULT NULL;
+ALTER TABLE settings ADD COLUMN about_hero_image_key VARCHAR(100) NULL DEFAULT NULL;
