@@ -619,6 +619,18 @@ body:has(.gallery-lightbox[open]) { overflow: hidden; }
   overflow: hidden;
 }
 .story-band p { margin-bottom: 0; color: var(--on-forest-muted); }
+.story-band-title { display: flex; align-items: center; gap: clamp(.7rem, 1.3vw, 1.1rem); }
+.story-scan-icon {
+  display: grid;
+  place-items: center;
+  width: clamp(44px, 4.2vw, 64px);
+  height: clamp(44px, 4.2vw, 64px);
+  border-radius: 15px;
+  background: var(--sage-deep);
+  color: var(--forest-dark);
+  flex: none;
+}
+.story-scan-icon .scan-icon { width: 66%; height: 66%; }
 .scan-steps {
   display: grid;
   gap: 1rem;

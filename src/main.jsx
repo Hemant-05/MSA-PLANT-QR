@@ -457,7 +457,7 @@ function Home({ introduction, gallery, backgroundKey }) {
       </section>
       <section className="story-band">
         <div>
-          <h2>Discover more with a scan.</h2>
+          <h2 className="story-band-title"><span className="story-scan-icon"><ScanIcon /></span><span>Discover more with a scan.</span></h2>
           <p>Each labelled plant has its own QR code and a digital plant guide.</p>
           <p className="story-invitation">Visit our garden to explore more.</p>
         </div>
@@ -484,7 +484,7 @@ function Journey() {
           <ul className="journey-family">
             <li>
               <img loading="lazy" decoding="async" src="/brand/ashish-chouhan.webp" alt="" />
-              <div><strong>Ashish Chouhan</strong><span>Co-Founder</span></div>
+              <div><strong>Mr. Ashish Chouhan</strong><span>Co-Founder</span></div>
             </li>
             <li>
               <img loading="lazy" decoding="async" src="/brand/dr-manish-chouhan.webp" alt="" />
@@ -560,7 +560,7 @@ function About({ about, gallery, blog, heroImageKey }) {
         <div className="about-story">
           <h2 id="about-story-title">A tradition of care, carried forward</h2>
           <p>Vaidya Ganesh Ram Chouhan founded Mahashakti Ayurved in 1990 with a belief that people should understand the ingredients they use and feel comfortable asking questions about their care.</p>
-          <p>The family brings together Ayurvedic practitioners and formulation specialists, combining traditional knowledge with contemporary formulation practices. Ashish Chouhan now continues that work across its manufacturing, consultation, physiotherapy and botanical garden operations.</p>
+          <p>The family brings together Ayurvedic practitioners and formulation specialists, combining traditional knowledge with contemporary formulation practices. Mr. Ashish Chouhan now continues that work across its manufacturing, consultation, physiotherapy and botanical garden operations.</p>
           <a className="about-story-link" href="#facilities-title">See our facilities <span aria-hidden="true">→</span></a>
         </div>
         <section className="about-mission" aria-labelledby="about-mission-title">
