@@ -677,6 +677,47 @@ function PublicFooter() {
   );
 }
 
+function AnnouncementBanner({ text }) {
+  const track = useRef(null);
+  const group = useRef(null);
+  const [paused, setPaused] = useState(false);
+
+  useEffect(() => {
+    const measure = () => {
+      const width = group.current?.getBoundingClientRect().width;
+      if (width && track.current) track.current.style.setProperty('--announcement-duration', `${width / 58}s`);
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', measure);
+      return () => window.removeEventListener('resize', measure);
+    }
+    const observer = new ResizeObserver(measure);
+    if (group.current) observer.observe(group.current);
+    return () => observer.disconnect();
+  }, [text, paused]);
+
+  return (
+    <div className={'site-announcement' + (paused ? ' announcement-paused' : '')}>
+      <div className="announcement-window">
+        <div className="announcement-static"><LineIcon name="leaf" /><span>{text}</span></div>
+        <div className="announcement-track" ref={track} aria-hidden="true">
+          {[0, 1].map(copy => (
+            <div className="announcement-group" key={copy} ref={copy === 0 ? group : undefined}>
+              {[0, 1, 2].map(item => <span className="announcement-item" key={item}><LineIcon name="leaf" /><span>{text}</span></span>)}
+            </div>
+          ))}
+        </div>
+      </div>
+      <button type="button" className="announcement-toggle" aria-label={paused ? 'Resume announcement' : 'Pause announcement'} onClick={() => setPaused(value => !value)}>
+        <svg viewBox="0 0 16 16" width="13" height="13" fill="currentColor" aria-hidden="true">
+          {paused ? <path d="M5 3l8 5-8 5z" /> : <><rect x="4" y="3" width="3" height="10" rx="1" /><rect x="9" y="3" width="3" height="10" rx="1" /></>}
+        </svg>
+      </button>
+    </div>
+  );
+}
+
 function Public({ route }) {
   const [site] = useLoad('/site');
   const header = useRef(null);
@@ -713,7 +754,7 @@ function Public({ route }) {
   return (
     <div className="public-shell">
       <header className="public-header" ref={header}>
-        {announcement.trim() && <div className="site-announcement"><LineIcon name="leaf" /><span>{announcement}</span></div>}
+        {announcement.trim() && <AnnouncementBanner text={announcement} />}
         <div className="site-header-inner">
           <Brand />
           <nav className="desktop-navigation" aria-label="Main navigation">{links}</nav>
