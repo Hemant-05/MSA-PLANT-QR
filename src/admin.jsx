@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { api, imageSource, json, media } from './api.js';
 import { importPlants, prepareImport, readStoredPlantNames, saveStoredPlantNames } from './bulk-import.js';
 import { carouselLabels } from '../shared/carousels.js';
-import { defaultAnnouncement, announcementMaxLength, heroImageSlots, heroImageMaxBytes } from '../shared/site-settings.js';
+import { announcementLines, announcementMaxLength, heroImageSlots, heroImageMaxBytes } from '../shared/site-settings.js';
 
 const sections = {
   plants: 'Plant collection',
@@ -500,7 +500,7 @@ export default function Admin({ brand }) {
             <>
             <form onSubmit={submit(data => api('/admin/site', json('PUT', Object.fromEntries(data))), { message: 'Website content saved.' })}>
               <label>Browser tab title<input name="title" maxLength={255} defaultValue={site.settings.title === 'Herbal Garden' ? 'Botanical Garden' : site.settings.title} required /></label>
-              <label>Top announcement banner<input name="banner_text" maxLength={announcementMaxLength} defaultValue={site.settings.banner_text ?? defaultAnnouncement} /><small>Leave empty to hide the banner (up to {announcementMaxLength} characters).</small></label>
+              <label>Top announcement banner<textarea name="banner_text" rows={4} maxLength={announcementMaxLength} defaultValue={announcementLines(site.settings.banner_text).join('\n')} /><small>Enter one tagline per line. Each appears as a separate item in the moving banner. Leave empty to hide it (up to {announcementMaxLength} characters in total).</small></label>
               <label>Homepage introduction<textarea name="intro" defaultValue={site.settings.intro} /></label>
               <label>About the garden<textarea name="about" rows="8" defaultValue={site.settings.about === 'Our company information will be updated soon.' ? '' : site.settings.about} /></label>
               <button disabled={busy}>Save website content</button>

@@ -18,7 +18,7 @@ import { qrLabelPdf, qrLabelSvg } from './qr-label.js';
 import { createPlantSchemaCheck } from './plant-schema.js';
 import { matchImportFilename, rowsFromPdfFilenames } from '../shared/import-filenames.js';
 import { carouselLabels } from '../shared/carousels.js';
-import { defaultAnnouncement, announcementMaxLength, heroImageSlots, heroImageMaxBytes } from '../shared/site-settings.js';
+import { defaultAnnouncement, announcementLines, announcementMaxLength, heroImageSlots, heroImageMaxBytes } from '../shared/site-settings.js';
 
 const app = express();
 const base = new URL(process.env.BASE_URL);
@@ -490,10 +490,13 @@ app.put('/api/admin/site', async (req, res) => {
     await saveOriginal();
     return res.json({ ok: true });
   }
-  if (typeof bannerText !== 'string' || bannerText.length > announcementMaxLength) {
+  if (typeof bannerText !== 'string') {
     return fail(res, `The announcement banner must be ${announcementMaxLength} characters or fewer.`);
   }
-  const banner = bannerText.trim();
+  const banner = announcementLines(bannerText).join('\n');
+  if (banner.length > announcementMaxLength) {
+    return fail(res, `The announcement banner must be ${announcementMaxLength} characters or fewer.`);
+  }
   const save = () => query('UPDATE settings SET title=?,about=?,intro=?,banner_text=? WHERE id=1', [...values, banner]);
   try {
     await save();

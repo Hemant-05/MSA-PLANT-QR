@@ -170,7 +170,19 @@ button:disabled {
   letter-spacing: .025em;
 }
 .site-announcement .line-icon { width: 16px; height: 16px; flex: none; color: var(--gold); }
+.announcement-sticker {
+  display: inline-grid;
+  place-items: center;
+  width: 23px;
+  height: 23px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--sage-deep);
+}
+.announcement-sticker .brand-icon, .announcement-sticker .line-icon { width: 16px; height: 16px; color: var(--forest); }
+.announcement-sticker.is-heritage .brand-icon { width: 20px; height: 20px; }
 .announcement-window { position: relative; flex: 1; min-width: 0; overflow: hidden; }
+.announcement-mobile { display: none; }
 .announcement-track {
   display: flex;
   width: max-content;
@@ -183,13 +195,23 @@ button:disabled {
   justify-content: space-around;
   flex: none;
   min-width: 100vw;
-  gap: clamp(2.5rem, 7vw, 7rem);
-  padding: .4rem clamp(1.25rem, 3.5vw, 3.5rem);
+  gap: clamp(2rem, 6vw, 6rem);
+  padding: .4rem clamp(1rem, 3vw, 3rem);
 }
-.announcement-item { display: inline-flex; align-items: center; gap: .55rem; white-space: nowrap; }
+.announcement-item { display: inline-flex; align-items: center; gap: .55rem; white-space: nowrap; flex: none; }
+.announcement-static .announcement-item { white-space: normal; min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
 @keyframes announcement-scroll {
   from { transform: translateX(-50%); }
   to { transform: translateX(0); }
+}
+@keyframes announcement-mobile-slide {
+  0% { left: 0; transform: translate(-100%, -50%); }
+  20%, 80% { left: 50%; transform: translate(-50%, -50%); }
+  100% { left: 100%; transform: translate(0, -50%); }
+}
+@keyframes announcement-mobile-scroll {
+  from { left: 0; transform: translate(-100%, -50%); }
+  to { left: 100%; transform: translate(0, -50%); }
 }
 .announcement-static {
   position: absolute;
@@ -218,7 +240,8 @@ button:disabled {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: .55rem;
+  flex-wrap: wrap;
+  gap: .4rem clamp(1rem, 3vw, 2.5rem);
   padding: .4rem 1rem;
   width: auto;
   height: auto;
@@ -232,7 +255,8 @@ button:disabled {
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: .55rem;
+    flex-wrap: wrap;
+    gap: .4rem clamp(1rem, 3vw, 2.5rem);
     padding: .4rem 1rem;
     width: auto;
     height: auto;
@@ -1305,6 +1329,47 @@ button.danger-button, button.danger-outline:hover:not(:disabled) { color: white;
   .public-shell { background: linear-gradient(var(--forest-dark) 0 22px, var(--paper) 22px); }
   .public-header { gap: .75rem; border-radius: 22px 22px 0 0; background: var(--paper); }
   .site-announcement { border-radius: 22px 22px 0 0; font-size: .72rem; }
+  .announcement-track { display: none; }
+  .announcement-static, .announcement-paused .announcement-static {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .announcement-mobile { display: block; position: relative; height: 36px; overflow: hidden; }
+  .announcement-mobile > .announcement-item {
+    position: absolute;
+    top: 50%;
+    left: 0;
+    width: max-content;
+    gap: .45rem;
+    animation: announcement-mobile-slide 5s ease-in-out infinite;
+  }
+  .announcement-mobile-long > .announcement-item {
+    animation: announcement-mobile-scroll var(--mobile-announcement-duration, 9s) linear infinite;
+  }
+  .announcement-paused .announcement-mobile {
+    display: flex;
+    align-items: center;
+    justify-content: safe center;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .announcement-paused .announcement-mobile > .announcement-item { position: static; transform: none; animation: none; }
+  .announcement-toggle { min-height: 36px; }
+  @media (prefers-reduced-motion: reduce) {
+    .announcement-mobile {
+      display: flex;
+      align-items: center;
+      justify-content: safe center;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .announcement-mobile > .announcement-item { position: static; transform: none; animation: none; }
+    .announcement-toggle { display: inline-flex; }
+  }
   .public-header .brand { max-width: none; flex: 1; font-weight: 680; }
   .public-header .brand > span { overflow-wrap: normal; letter-spacing: .035em; }
   .desktop-navigation, .btn.contact-trigger { display: none; }

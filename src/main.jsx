@@ -2,7 +2,7 @@ import React, { lazy, Suspense, useCallback, useEffect, useRef, useState } from 
 import { createRoot } from 'react-dom/client';
 import { imageSource, media, useLoad } from './api.js';
 import { carouselLabels } from '../shared/carousels.js';
-import { defaultAnnouncement } from '../shared/site-settings.js';
+import { announcementLines } from '../shared/site-settings.js';
 import { gardenPlaylist, gardenVlogFallback, youtubeChannel } from '../shared/garden-vlogs.js';
 import { plantPhotoHue } from './plant-color.js';
 import './style.css';
@@ -677,10 +677,36 @@ function PublicFooter() {
   );
 }
 
+function AnnouncementSticker({ message }) {
+  const icon = /\bsince\b|\b1990\b/i.test(message) ? 'since-1990'
+    : /\brare\b|\bspecies\b/i.test(message) ? 'leaf-accent'
+    : /\bgarden\b|\bmahashakti\b/i.test(message) ? 'botanical-garden' : null;
+  return <span className={'announcement-sticker' + (icon === 'since-1990' ? ' is-heritage' : '')} aria-hidden="true">
+    {icon ? <BrandIcon name={icon} /> : <LineIcon name="leaf" />}
+  </span>;
+}
+
 function AnnouncementBanner({ text }) {
   const track = useRef(null);
   const group = useRef(null);
+  const mobileViewport = useRef(null);
+  const mobileMessage = useRef(null);
   const [paused, setPaused] = useState(false);
+  const [current, setCurrent] = useState(0);
+  const [mobileLong, setMobileLong] = useState(false);
+  const [reducedMotion, setReducedMotion] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const messages = announcementLines(text);
+  const items = Array.from({ length: Math.ceil(3 / Math.max(1, messages.length)) }, () => messages).flat();
+  const activeIndex = current % Math.max(1, messages.length);
+  const activeMessage = messages[activeIndex];
+  const nextMessage = () => setCurrent(index => (index + 1) % Math.max(1, messages.length));
+
+  useEffect(() => {
+    const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const update = event => setReducedMotion(event.matches);
+    preference.addEventListener('change', update);
+    return () => preference.removeEventListener('change', update);
+  }, []);
 
   useEffect(() => {
     const measure = () => {
@@ -697,23 +723,51 @@ function AnnouncementBanner({ text }) {
     return () => observer.disconnect();
   }, [text, paused]);
 
+  useEffect(() => {
+    const viewport = mobileViewport.current;
+    const item = mobileMessage.current;
+    if (!viewport || !item) return;
+    const measure = () => {
+      if (!viewport.clientWidth) return;
+      const width = item.getBoundingClientRect().width;
+      setMobileLong(width > viewport.clientWidth - 12);
+      viewport.style.setProperty('--mobile-announcement-duration', `${Math.max(5, (viewport.clientWidth + width) / 58)}s`);
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', measure);
+      return () => window.removeEventListener('resize', measure);
+    }
+    const observer = new ResizeObserver(measure);
+    observer.observe(viewport);
+    observer.observe(item);
+    return () => observer.disconnect();
+  }, [activeIndex, activeMessage, paused, reducedMotion]);
+
   return (
     <div className={'site-announcement' + (paused ? ' announcement-paused' : '')}>
       <div className="announcement-window">
-        <div className="announcement-static"><LineIcon name="leaf" /><span>{text}</span></div>
+        <div className="announcement-static">
+          {messages.map((message, index) => <span className="announcement-item" key={index}><AnnouncementSticker message={message} /><span>{message}</span></span>)}
+        </div>
         <div className="announcement-track" ref={track} aria-hidden="true">
           {[0, 1].map(copy => (
             <div className="announcement-group" key={copy} ref={copy === 0 ? group : undefined}>
-              {[0, 1, 2].map(item => <span className="announcement-item" key={item}><LineIcon name="leaf" /><span>{text}</span></span>)}
+              {items.map((message, index) => <span className="announcement-item" key={index}><AnnouncementSticker message={message} /><span>{message}</span></span>)}
             </div>
           ))}
         </div>
+        <div className={'announcement-mobile' + (mobileLong ? ' announcement-mobile-long' : '')} ref={mobileViewport} aria-hidden="true">
+          <span className="announcement-item" ref={mobileMessage} key={`${activeIndex}-${activeMessage}`} onAnimationIteration={nextMessage}>
+            <AnnouncementSticker message={activeMessage || ''} /><span>{activeMessage}</span>
+          </span>
+        </div>
       </div>
-      <button type="button" className="announcement-toggle" aria-label={paused ? 'Resume announcement' : 'Pause announcement'} onClick={() => setPaused(value => !value)}>
+      {(!reducedMotion || messages.length > 1) && <button type="button" className="announcement-toggle" aria-label={reducedMotion ? 'Next announcement' : paused ? 'Resume announcement' : 'Pause announcement'} onClick={reducedMotion ? nextMessage : () => setPaused(value => !value)}>
         <svg viewBox="0 0 16 16" width="13" height="13" fill="currentColor" aria-hidden="true">
-          {paused ? <path d="M5 3l8 5-8 5z" /> : <><rect x="4" y="3" width="3" height="10" rx="1" /><rect x="9" y="3" width="3" height="10" rx="1" /></>}
+          {reducedMotion ? <path d="M3 3l8 5-8 5zM12 3h2v10h-2z" /> : paused ? <path d="M5 3l8 5-8 5z" /> : <><rect x="4" y="3" width="3" height="10" rx="1" /><rect x="9" y="3" width="3" height="10" rx="1" /></>}
         </svg>
-      </button>
+      </button>}
     </div>
   );
 }
@@ -722,7 +776,7 @@ function Public({ route }) {
   const [site] = useLoad('/site');
   const header = useRef(null);
   const settings = site?.settings;
-  const announcement = settings?.banner_text ?? defaultAnnouncement;
+  const announcement = announcementLines(settings?.banner_text).join('\n');
   const name = settings?.title && settings.title !== 'Herbal Garden' ? settings.title : gardenName;
   const introduction = settings?.intro !== 'Discover our living collection of herbal and medicinal plants.' ? settings?.intro : '';
   const about = settings?.about && settings.about !== 'Our company information will be updated soon.'
