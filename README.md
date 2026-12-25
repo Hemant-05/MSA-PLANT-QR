@@ -13,7 +13,7 @@ The site uses React, Vite, Tailwind, Express and MySQL. The Home, Plants, About 
 
 1. Sign in at `/admin`. Under **Plant collection**, select **Add a plant**.
 2. Enter a unique permanent ID such as `MB001` and the plant name. Upload a JPG, PNG or WebP photo and a PDF guide. Select **Save plant**.
-3. Use **Preview guide** to open the QR page and test **Open plant guide (PDF)**. Use **Download SVG** for the label artwork. Generate labels with the final production `BASE_URL`.
+3. Use **Preview guide** to open the stored PDF. Use **Download 8 × 4 PDF** for the print-ready plate, or **Download SVG** for editable vector artwork. Generate plates with the final production `BASE_URL`.
 4. To update an existing PDF, select **Edit**, upload the replacement under **Replace PDF**, then save. Leave either upload blank to keep its current file. The same printed QR code opens the updated guide.
 5. To take a guide offline, edit the plant and set **Visibility** to **Archived**. Set it back to **Published** to restore the same link.
 
@@ -57,8 +57,17 @@ Supply a CSV with `code,name` to set the display names yourself. Optional `image
 
 For API clients, send multipart `POST /api/admin/import` with the existing admin session cookie, the site's `Origin` header, `source=upload`, and repeated file fields named `files`. An optional `csv` file can specify plant names or exact filenames. Direct requests accept up to 10 plants, 20 media files, a 2 MiB CSV and a 44 MiB total request. The response is an array of import results with `code` and `status`. Legacy CSV-only requests still use the private staging directory with the original four CSV columns.
 
+## 8 × 4 inch QR plant plates
+
+- Existing installations: apply `migrations/005-plant-family.sql` once in Hostinger phpMyAdmin. Fresh installs already have the `family` column. The app also attempts to add it automatically if the database user has ALTER permission.
+- **Admin → Plant collection → Edit**: enter or correct the botanical name, English/common name and plant family. These fields appear on the printed plate. The plant ID is included in the filename, not printed on the plate.
+- **Admin → Bulk import → Read stored PDFs**: review and save missing botanical names and families for existing plants. Family is extracted only when explicitly labelled in selectable text in the first two pages. If the family is missing or unreadable, enter it manually; the plate otherwise says “Not specified”. Existing values are not overwritten by the stored-PDF backfill. CSV imports accept an optional `family` column.
+- Download one plant's **8 × 4 PDF** or **SVG** from the plant table, or use the sidebar's **Export QR plates PDF (ZIP)** for individual PDFs for every plant. The SVG ZIP includes the private mapping file, so do not share that mapping with a printer.
+- Each PDF is a single 576 × 288 pt landscape page, with vector text, black/white QR, trim border and four mounting-hole guides. Each SVG has an explicit 8in × 4in size. Print at **Actual size / 100%**, not Fit to page. Confirm mounting-hole dimensions with the plate manufacturer and scan a physical test plate before bulk production.
+- The changes do not update tokens or the QR destination. Keep the original final HTTPS `BASE_URL` and database.
+
 ## QR and security
-Public cards are non-clickable and API only returns code/name/image. QR routes contain an immutable random 192-bit token; the visible MB code is not the access secret. PDFs are served directly only after token lookup. Static QR URLs can be copied/shared and do not prove physical presence; this version does not implement geofencing or expiring PDF grants. Keep the final domain and DB mappings indefinitely. Archive rather than delete. Admin export ZIP includes private token mappings; keep it confidential. Replacing images/PDFs does not change URL. Old media remains on disk for recovery; periodic cleanup is manual. Basic file signature checks are not malware scanning; only upload trusted documents. Admin cookies are HTTP-only, strict same-site and secure in production. Write requests check Origin. Review authentication, proxy, backups, upload quotas and rate limiting before production.
+Public cards are non-clickable and API only returns code/name/image. QR routes contain an immutable random 192-bit token; the visible MB code is not the access secret. PDFs are served directly only after token lookup. Static QR URLs can be copied/shared and do not prove physical presence; this version does not implement geofencing or expiring PDF grants. Keep the final domain and DB mappings indefinitely. Archive rather than delete. The SVG export ZIP includes private token mappings; keep it confidential. Replacing images/PDFs does not change URL. Old media remains on disk for recovery; periodic cleanup is manual. Basic file signature checks are not malware scanning; only upload trusted documents. Admin cookies are HTTP-only, strict same-site and secure in production. Write requests check Origin. Review authentication, proxy, backups, upload quotas and rate limiting before production.
 
 ## Deployment acceptance checklist
 - Verify HTTPS, admin login/logout, upload and edit, import retry, public API never includes token or PDF key.

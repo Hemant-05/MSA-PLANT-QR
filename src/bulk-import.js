@@ -3,7 +3,7 @@ import { api, json } from './api.js';
 import { matchImportFilename, rowsFromPdfFilenames } from '../shared/import-filenames.js';
 import { indexImportZip } from './import-zip.js';
 
-const columns = ['code', 'name', 'hindi_name', 'botanical_name', 'image', 'pdf'];
+const columns = ['code', 'name', 'hindi_name', 'botanical_name', 'family', 'image', 'pdf'];
 const mib = 1024 * 1024;
 const csvCell = value => '"' + String(value ?? '').replaceAll('"', '""') + '"';
 
@@ -62,7 +62,7 @@ export async function readStoredPlantNames(plants, onProgress) {
   const entries = [];
   for (const [index, plant] of plants.entries()) {
     onProgress(index + 1, plants.length);
-    const row = { id: plant.id, pdf_key: plant.pdf_key, code: plant.code, name: plant.name, hindi_name: '', botanical_name: '' };
+    const row = { id: plant.id, pdf_key: plant.pdf_key, code: plant.code, name: plant.name, hindi_name: '', botanical_name: '', family: '' };
     let warning;
     try {
       const response = await fetch('/api/admin/plants/' + plant.id + '/pdf');
@@ -72,19 +72,20 @@ export async function readStoredPlantNames(plants, onProgress) {
       else {
         if (!plant.hindi_name) row.hindi_name = names.hindi_name;
         if (!plant.botanical_name) row.botanical_name = names.botanical_name;
-        if (!(plant.hindi_name || row.hindi_name) || !(plant.botanical_name || row.botanical_name)) warning = 'A name could not be read. Verify it in the PDF.';
+        if (!plant.family) row.family = names.family;
+        if (!(plant.hindi_name || row.hindi_name) || !(plant.botanical_name || row.botanical_name) || !(plant.family || row.family)) warning = 'Some details could not be read. Verify them in the PDF.';
       }
     } catch (error) {
       if (error.status === 401) throw error;
       warning = error.message;
     }
-    entries.push({ row, warning, existingHindi: plant.hindi_name, existingBotanical: plant.botanical_name });
+    entries.push({ row, warning, existingHindi: plant.hindi_name, existingBotanical: plant.botanical_name, existingFamily: plant.family });
   }
   return entries;
 }
 
 export async function saveStoredPlantNames(entries) {
-  const rows = entries.map(entry => entry.row).filter(row => row.hindi_name.trim() || row.botanical_name.trim());
+  const rows = entries.map(entry => entry.row).filter(row => row.hindi_name.trim() || row.botanical_name.trim() || row.family.trim());
   const results = [];
   for (let index = 0; index < rows.length; index += 25) {
     results.push(...await api('/admin/plant-names', json('POST', { rows: rows.slice(index, index + 25) })));

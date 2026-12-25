@@ -1,6 +1,6 @@
 import { getDocument, GlobalWorkerOptions, ImageKind, OPS, Util } from 'pdfjs-dist';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
-import { readPlantHeading } from '../shared/plant-pdf-heading.js';
+import { readPlantHeading, readPlantFamily } from '../shared/plant-pdf-heading.js';
 
 GlobalWorkerOptions.workerSrc = workerUrl;
 
@@ -83,6 +83,17 @@ export async function extractPlantPdf(blob, { includePhoto = true } = {}) {
     const page = await pdf.getPage(2);
     const { items } = await page.getTextContent();
     const { hindiRegion, ...plant } = readPlantHeading(items, page.view);
+    // Family may be printed in the guide on page one instead of the gallery heading.
+    const galleryFamily = readPlantFamily(items);
+    let guideFamily = '';
+    try {
+      const guide = await pdf.getPage(1);
+      guideFamily = readPlantFamily((await guide.getTextContent()).items);
+    } catch {
+      // Do not prevent other PDF details from being reviewed if page one is unreadable.
+    }
+    plant.family = galleryFamily && guideFamily && galleryFamily.toLowerCase() !== guideFamily.toLowerCase()
+      ? '' : galleryFamily || guideFamily;
     if (hindiRegion) {
       try {
         const { readHindiRegion } = await import('./plant-pdf-ocr.js');

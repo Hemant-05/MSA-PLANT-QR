@@ -48,3 +48,29 @@ export function readPlantHeading(items, [left, bottom, right, top]) {
   ] : null;
   return { code: [...ids][0], name, hindi_name, botanical_name, hindiRegion };
 }
+/** Read a taxonomic family only when an explicit Family field appears.
+ * Do not infer a family from the species name or unrelated prose. */
+export function readPlantFamily(items) {
+  const sorted = items.filter(item => item.str?.trim() && item.transform)
+    .sort((a, b) => b.transform[5] - a.transform[5]);
+  const groups = [];
+  for (const item of sorted) {
+    const group = groups.at(-1);
+    if (group && Math.abs(group[0].transform[5] - item.transform[5]) <= 2) group.push(item);
+    else groups.push([item]);
+  }
+  const lines = groups.map(lineText);
+  // Botanical families normally end in -aceae; accept recognized alternative
+  // nomenclature when it is explicitly printed on the plant guide.
+  const taxon = /^([A-Za-z]+aceae|Leguminosae|Compositae|Gramineae|Cruciferae|Labiatae|Umbelliferae|Palmae|Guttiferae)\b/i;
+  const values = new Map();
+  for (let i = 0; i < lines.length; i++) {
+    const field = /\b(?:plant\s+|botanical\s+)?family\s*[:：–—-]\s*/i.exec(lines[i])
+      || /^(?:plant\s+|botanical\s+)?family(?:\s+|$)/i.exec(lines[i]);
+    if (!field) continue;
+    const remainder = lines[i].slice(field.index + field[0].length).trim();
+    const value = (remainder || lines[i + 1] || '').match(taxon)?.[1];
+    if (value) values.set(value.toLowerCase(), value[0].toUpperCase() + value.slice(1).toLowerCase());
+  }
+  return values.size === 1 ? [...values.values()][0] : '';
+}

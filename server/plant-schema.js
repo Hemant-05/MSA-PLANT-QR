@@ -1,7 +1,7 @@
-const fields = ['hindi_name', 'botanical_name'];
+const nameFields = ['hindi_name', 'botanical_name'];
 const denied = new Set(['ER_TABLEACCESS_DENIED_ERROR', 'ER_DBACCESS_DENIED_ERROR', 'ER_SPECIFIC_ACCESS_DENIED_ERROR', 'ER_COLUMNACCESS_DENIED_ERROR']);
 
-export function createPlantSchemaCheck(query) {
+export function createPlantSchemaCheck(query, fields = nameFields, migration = '001-plant-names.sql') {
   let ready = false;
   let pending;
   let retryAt = 0;
@@ -9,7 +9,7 @@ export function createPlantSchemaCheck(query) {
   async function migrate() {
     const columns = await query(`SELECT COLUMN_NAME AS name FROM INFORMATION_SCHEMA.COLUMNS
       WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='plants'
-        AND COLUMN_NAME IN ('hindi_name','botanical_name')`);
+        AND COLUMN_NAME IN (${fields.map(() => '?').join(',')})`, fields);
     const existing = new Set(columns.map(column => column.name));
     for (const field of fields) {
       if (existing.has(field)) continue;
@@ -31,7 +31,7 @@ export function createPlantSchemaCheck(query) {
     pending ??= migrate().catch(error => {
       if (!denied.has(error.code)) throw error;
       retryAt = Date.now() + 10_000;
-      console.warn('[database] Plant-name migration requires ALTER privileges. Run migrations/001-plant-names.sql in the app database.');
+      console.warn('[database] Plant schema migration requires ALTER privileges. Run migrations/' + migration + ' in the app database.');
       return false;
     }).finally(() => { pending = undefined; });
     return pending;

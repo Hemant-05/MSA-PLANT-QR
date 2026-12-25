@@ -1,3 +1,2 @@
-code,name,image,pdf
-MB001,Tulsi,MB001.jpg,MB001.pdf
-MB002,Neem,MB002.jpg,MB002.pdf
+code,name,botanical_name,family,image,pdf
+MB001,Gambhari,Gmelina arborea Roxb. ex Sm.,Verbenaceae,MB001.jpg,MB001.pdf

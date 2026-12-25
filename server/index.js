@@ -44,6 +44,7 @@ const hash = value => createHash('sha256').update(value).digest('hex');
 const qrUrl = token => base.origin + '/p/' + token;
 const query = async (sql, values = []) => (await db.execute(sql, values))[0];
 const ensurePlantSchema = createPlantSchemaCheck(query);
+const ensurePlantFamily = createPlantSchemaCheck(query, ['family'], '005-plant-family.sql');
 const fail = (res, message, status = 400) => res.status(status).json({ error: message });
 const invalid = message => Object.assign(new Error(message), { status: 400 });
 const sessionToken = req => req.headers.cookie?.split(';').map(value => value.trim())
@@ -253,14 +254,17 @@ function plantNames(body) {
   const hindi = String(body?.hindi_name ?? '').trim();
   const botanical = String(body?.botanical_name ?? '').trim();
   if (hindi.length > 255 || botanical.length > 255) throw invalid('Hindi and botanical names must be 255 characters or fewer.');
-  return [hindi || null, botanical || null];
+  const family = String(body?.family ?? '').trim();
+  if (family.length > 255) throw invalid('Family must be 255 characters or fewer.');
+  return [hindi || null, botanical || null, family || null];
 }
 
 app.use('/api/admin', auth);
 
 async function requirePlantSchema(req, res, next) {
-  if (await ensurePlantSchema()) return next();
-  return fail(res, 'The plant database needs an update. Run migrations/001-plant-names.sql in Hostinger phpMyAdmin, then retry.', 503);
+  if (!await ensurePlantSchema()) return fail(res, 'The plant database needs an update. Run migrations/001-plant-names.sql in Hostinger phpMyAdmin, then retry.', 503);
+  if (!await ensurePlantFamily()) return fail(res, 'Run migrations/005-plant-family.sql in Hostinger phpMyAdmin to enable plant family details, then retry.', 503);
+  return next();
 }
 
 app.get('/api/admin/ocr/hin.traineddata.gz', (req, res) => {
@@ -268,7 +272,11 @@ app.get('/api/admin/ocr/hin.traineddata.gz', (req, res) => {
   res.type('application/gzip').sendFile(model);
 });
 
-app.get('/api/admin/plants', async (req, res) => res.json(await query('SELECT * FROM plants ORDER BY code')));
+app.get('/api/admin/plants', async (req, res) => {
+  await ensurePlantSchema();
+  await ensurePlantFamily();
+  res.json(await query('SELECT * FROM plants ORDER BY code'));
+});
 
 app.post('/api/admin/plants/delete', async (req, res) => {
   const { scope, ids, throughId, confirmation } = req.body ?? {};
@@ -301,12 +309,13 @@ app.post('/api/admin/plant-names', requirePlantSchema, async (req, res) => {
     return { id: row.id, pdfKey: row.pdf_key, names: plantNames(row) };
   });
   const results = [];
-  for (const { id, pdfKey, names: [hindi, botanical] } of records) {
+  for (const { id, pdfKey, names: [hindi, botanical, family] } of records) {
     const result = await query(`UPDATE plants
-      SET hindi_name=COALESCE(NULLIF(hindi_name,''),?), botanical_name=COALESCE(NULLIF(botanical_name,''),?)
+      SET hindi_name=COALESCE(NULLIF(hindi_name,''),?), botanical_name=COALESCE(NULLIF(botanical_name,''),?),
+        family=COALESCE(NULLIF(family,''),?)
       WHERE id=? AND pdf_key=? AND ((COALESCE(hindi_name,'')='' AND ? IS NOT NULL)
-        OR (COALESCE(botanical_name,'')='' AND ? IS NOT NULL))`,
-    [hindi, botanical, id, pdfKey, hindi, botanical]);
+        OR (COALESCE(botanical_name,'')='' AND ? IS NOT NULL) OR (COALESCE(family,'')='' AND ? IS NOT NULL))`,
+    [hindi, botanical, family, id, pdfKey, hindi, botanical, family]);
     results.push({ id, status: result.affectedRows ? 'updated' : 'skipped' });
   }
   res.json(results);
@@ -314,59 +323,68 @@ app.post('/api/admin/plant-names', requirePlantSchema, async (req, res) => {
 
 app.post('/api/admin/plants', requirePlantSchema, plantUpload, async (req, res) => {
   await withUploads(req, async (keep, write) => {
-    const [code, name, hindi, botanical] = plantFields(req.body);
+    const [code, name, hindi, botanical, family] = plantFields(req.body);
     const image = await keep(req.files?.image?.[0], 'image');
     const pdf = await keep(req.files?.pdf?.[0], 'pdf');
-    await write('INSERT INTO plants(code,name,hindi_name,botanical_name,token,image_key,pdf_key,featured) VALUES(?,?,?,?,?,?,?,?)',
-      [code, name, hindi, botanical, randomToken(), image, pdf, req.body.featured === 'true']);
+    await write('INSERT INTO plants(code,name,hindi_name,botanical_name,family,token,image_key,pdf_key,featured) VALUES(?,?,?,?,?,?,?,?,?)',
+      [code, name, hindi, botanical, family, randomToken(), image, pdf, req.body.featured === 'true']);
   });
   res.json({ ok: true });
 });
 
 app.put('/api/admin/plants/:id', requirePlantSchema, plantUpload, async (req, res) => {
   const found = await withUploads(req, async (keep, write) => {
-    const [plant] = await query('SELECT id,code,hindi_name,botanical_name FROM plants WHERE id=?', [req.params.id]);
+    const [plant] = await query('SELECT id,code,hindi_name,botanical_name,family FROM plants WHERE id=?', [req.params.id]);
     if (!plant) return false;
-    const [code, name, hindi, botanical] = plantFields({ ...plant, ...req.body });
+    const [code, name, hindi, botanical, family] = plantFields({ ...plant, ...req.body });
     const image = req.files?.image ? await keep(req.files.image[0], 'image') : null;
     const pdf = req.files?.pdf ? await keep(req.files.pdf[0], 'pdf') : null;
     await write(`UPDATE plants SET code=COALESCE(?,code),name=?,hindi_name=IF(?,?,hindi_name),
-      botanical_name=IF(?,?,botanical_name),image_key=COALESCE(?,image_key),pdf_key=COALESCE(?,pdf_key),
+      botanical_name=IF(?,?,botanical_name),family=IF(?,?,family),image_key=COALESCE(?,image_key),pdf_key=COALESCE(?,pdf_key),
       featured=?,active=? WHERE id=?`,
     [Object.hasOwn(req.body, 'code') ? code : null, name, Object.hasOwn(req.body, 'hindi_name'), hindi,
-      Object.hasOwn(req.body, 'botanical_name'), botanical, image, pdf, req.body.featured === 'true', req.body.active === 'true', plant.id]);
+      Object.hasOwn(req.body, 'botanical_name'), botanical, Object.hasOwn(req.body, 'family'), family, image, pdf, req.body.featured === 'true', req.body.active === 'true', plant.id]);
     return true;
   });
   if (!found) return fail(res, 'Plant not found', 404);
   res.json({ ok: true });
 });
 
-app.get(['/api/admin/qr/:id', '/api/admin/qr/:id/:format'], async (req, res) => {
+app.get(['/api/admin/qr/:id', '/api/admin/qr/:id/:format'], requirePlantSchema, async (req, res) => {
   const format = req.params.format ?? 'svg';
   if (format !== 'svg' && format !== 'pdf') return fail(res, 'Label format not found', 404);
-  const [plant] = await query('SELECT code,token FROM plants WHERE id=?', [req.params.id]);
+  const [plant] = await query('SELECT code,name,botanical_name,family,token FROM plants WHERE id=?', [req.params.id]);
   if (!plant) return fail(res, 'Plant not found', 404);
   const url = qrUrl(plant.token);
-  const label = format === 'pdf' ? await qrLabelPdf(url, plant.code) : qrLabelSvg(url, plant.code);
+  const label = format === 'pdf' ? await qrLabelPdf(url, plant) : await qrLabelSvg(url, plant);
+  res.set('Cache-Control', 'private, no-store');
   res.attachment(plant.code + '.' + format).type(format).send(label);
 });
 
-app.get('/api/admin/export', async (req, res, next) => {
-  const rows = await query('SELECT code,name,token FROM plants ORDER BY code');
+app.get('/api/admin/export', requirePlantSchema, async (req, res, next) => {
+  const format = req.query.format ?? 'svg';
+  if (format !== 'svg' && format !== 'pdf') return fail(res, 'Label format not found', 404);
+  const rows = await query('SELECT code,name,botanical_name,family,token FROM plants ORDER BY code');
   const zip = archiver('zip');
   zip.once('error', next);
   res.once('close', () => {
     if (!res.writableFinished) zip.abort();
   });
-  res.attachment('qr-labels.zip');
+  res.set('Cache-Control', 'private, no-store');
+  res.attachment('qr-plates-8x4-' + format + '.zip');
   zip.pipe(res);
   try {
     for (const plant of rows) {
       if (res.destroyed) return;
-      zip.append(qrLabelSvg(qrUrl(plant.token), plant.code), { name: plant.code + '.svg' });
+      const url = qrUrl(plant.token);
+      const label = format === 'pdf' ? await qrLabelPdf(url, plant) : await qrLabelSvg(url, plant);
+      if (res.destroyed) return;
+      zip.append(label, { name: plant.code + '.' + format });
     }
     if (res.destroyed) return;
-    zip.append(JSON.stringify(rows.map(plant => ({ ...plant, url: qrUrl(plant.token) })), null, 2), { name: 'private-mapping.json' });
+    // The PDF export is ready to send to a printer; keep the legacy private
+    // mapping only in the editable SVG archive.
+    if (format === 'svg') zip.append(JSON.stringify(rows.map(plant => ({ ...plant, url: qrUrl(plant.token) })), null, 2), { name: 'private-mapping.json' });
     await zip.finalize();
   } catch (error) {
     zip.abort();
@@ -456,15 +474,15 @@ app.post('/api/admin/import', requirePlantSchema, (req, res, next) => {
     for (const row of rows) {
       const files = {};
       try {
-        const [code, name, hindi, botanical] = plantFields(row);
+        const [code, name, hindi, botanical, family] = plantFields(row);
         if ((await query('SELECT id FROM plants WHERE code=?', [code])).length) throw invalid('Duplicate code');
         await withUploads({ files }, async (keep, write) => {
           files.image = await fetchAsset(row.image, code, 'image');
           const image = await keep(files.image, 'image');
           files.pdf = await fetchAsset(row.pdf, code, 'pdf');
           const pdf = await keep(files.pdf, 'pdf');
-          await write('INSERT INTO plants(code,name,hindi_name,botanical_name,token,image_key,pdf_key) VALUES(?,?,?,?,?,?,?)',
-            [code, name, hindi, botanical, randomToken(), image, pdf]);
+          await write('INSERT INTO plants(code,name,hindi_name,botanical_name,family,token,image_key,pdf_key) VALUES(?,?,?,?,?,?,?,?)',
+            [code, name, hindi, botanical, family, randomToken(), image, pdf]);
         });
         results.push({ code, status: 'imported' });
       } catch (error) {
