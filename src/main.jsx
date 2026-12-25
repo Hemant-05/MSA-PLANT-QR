@@ -130,7 +130,7 @@ function NavigationDrawer({ route }) {
   );
 }
 
-function PlantCard({ plant, eager }) {
+function PlantCard({ plant, eager, catalog }) {
   const [hue, setHue] = useState(null);
   return (
     <article className="plant" style={hue != null ? { '--plant-hue': hue } : undefined} {...cardPress}>
@@ -139,6 +139,7 @@ function PlantCard({ plant, eager }) {
           sizes="(max-width: 800px) 45vw, 290px"
           loading={eager ? 'eager' : 'lazy'} decoding="async" alt={plant.name}
           onLoad={event => setHue(plantPhotoHue(event.currentTarget))} onError={() => setHue(null)} />
+        {catalog && Boolean(plant.rare) && <span className="plant-rare-tag">Rare species</span>}
         <small className="plant-id">{plant.code}</small>
       </div>
       <div className="plant-specimen">
@@ -156,7 +157,7 @@ function PlantCards({ items, catalog = false }) {
   return (
     <div className="plants">
       {items.map((plant, index) => (
-        <PlantCard key={plant.code + '-' + plant.image_key} plant={plant} eager={catalog && index < 5} />
+        <PlantCard key={plant.code + '-' + plant.image_key} plant={plant} catalog={catalog} eager={catalog && index < 5} />
       ))}
     </div>
   );

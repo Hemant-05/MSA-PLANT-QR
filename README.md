@@ -13,7 +13,7 @@ The site uses React, Vite, Tailwind, Express and MySQL. The Home, Plants, About 
 
 1. Sign in at `/admin`. Under **Plant collection**, select **Add a plant**.
 2. Enter a unique permanent ID such as `MB001` and the plant name. Upload a JPG, PNG or WebP photo and a PDF guide. Select **Save plant**.
-3. Use **Preview guide** to open the stored PDF. Use **Download 8 × 4 PDF** for the print-ready plate, or **Download SVG** for editable vector artwork. Generate plates with the final production `BASE_URL`.
+3. Use **Preview guide** to open the stored PDF. Use **Download QR PDF** or **Download SVG** for the QR code and plant ID. Generate labels with the final production `BASE_URL`.
 4. To update an existing PDF, select **Edit**, upload the replacement under **Replace PDF**, then save. Leave either upload blank to keep its current file. The same printed QR code opens the updated guide.
 5. To take a guide offline, edit the plant and set **Visibility** to **Archived**. Set it back to **Published** to restore the same link.
 
@@ -57,14 +57,19 @@ Supply a CSV with `code,name` to set the display names yourself. Optional `image
 
 For API clients, send multipart `POST /api/admin/import` with the existing admin session cookie, the site's `Origin` header, `source=upload`, and repeated file fields named `files`. An optional `csv` file can specify plant names or exact filenames. Direct requests accept up to 10 plants, 20 media files, a 2 MiB CSV and a 44 MiB total request. The response is an array of import results with `code` and `status`. Legacy CSV-only requests still use the private staging directory with the original four CSV columns.
 
-## 8 × 4 inch QR plant plates
+## Prioritize rare species in Plant collection
 
-- Existing installations: apply `migrations/005-plant-family.sql` once in Hostinger phpMyAdmin. Fresh installs already have the `family` column. The app also attempts to add it automatically if the database user has ALTER permission.
-- **Admin → Plant collection → Edit**: enter or correct the botanical name, English/common name and plant family. These fields appear on the printed plate. The plant ID is included in the filename, not printed on the plate.
-- **Admin → Bulk import → Read stored PDFs**: review and save missing botanical names and families for existing plants. Family is extracted only when explicitly labelled in selectable text in the first two pages. If the family is missing or unreadable, enter it manually; the plate otherwise says “Not specified”. Existing values are not overwritten by the stored-PDF backfill. CSV imports accept an optional `family` column.
-- Download one plant's **8 × 4 PDF** or **SVG** from the plant table, or use the sidebar's **Export QR plates PDF (ZIP)** for individual PDFs for every plant. The SVG ZIP includes the private mapping file, so do not share that mapping with a printer.
-- Each PDF is a single 576 × 288 pt landscape page, with vector text, black/white QR, trim border and four mounting-hole guides. Each SVG has an explicit 8in × 4in size. Print at **Actual size / 100%**, not Fit to page. Confirm mounting-hole dimensions with the plate manufacturer and scan a physical test plate before bulk production.
-- The changes do not update tokens or the QR destination. Keep the original final HTTPS `BASE_URL` and database.
+- For an existing database, apply `migrations/006-rare-plants.sql` once if the rare column is missing. Fresh installs include the column. The application also attempts this migration automatically if its database user has ALTER privileges.
+- In **Admin → Plant collection**, click **Mark rare** in a plant's Rare species column, or select records and use **Mark selected as rare**. Click the active tag or use **Remove rare tags from selected** to undo the marking. Use the Species tag filter to review rare or unmarked plants.
+- The public Plants page shows marked, published plants first, sorted by their plant ID within each group. Search and pagination follow this priority. Rare plants have a visible Rare species badge. Archived plants stay hidden; Home featured ordering and QR scan links are unchanged.
+- Existing plants and new imports default to unmarked. Only mark plants the garden has confirmed are rare.
+
+## QR label exports and optional family details
+
+- Download one plant's **QR PDF** or **SVG** from the plant table. The sidebar exports all QR labels in a PDF or SVG ZIP. The SVG ZIP includes a confidential private mapping file.
+- The original QR-only layout shows the square QR code and plant ID below it. It does not include plant names, family, plate borders or mounting-hole guides. The existing scan URLs remain unchanged.
+- Plant family details are still available in the admin panel. Existing installations can apply `migrations/005-plant-family.sql` once, if the column is missing; no database migration is necessary for QR exports. Existing values are retained.
+- **Admin → Bulk import → Read stored PDFs** reviews missing plant names and family details. Missing family details can be entered manually; they are not required for QR label export.
 
 ## QR and security
 Public cards are non-clickable and API only returns code/name/image. QR routes contain an immutable random 192-bit token; the visible MB code is not the access secret. PDFs are served directly only after token lookup. Static QR URLs can be copied/shared and do not prove physical presence; this version does not implement geofencing or expiring PDF grants. Keep the final domain and DB mappings indefinitely. Archive rather than delete. The SVG export ZIP includes private token mappings; keep it confidential. Replacing images/PDFs does not change URL. Old media remains on disk for recovery; periodic cleanup is manual. Basic file signature checks are not malware scanning; only upload trusted documents. Admin cookies are HTTP-only, strict same-site and secure in production. Write requests check Origin. Review authentication, proxy, backups, upload quotas and rate limiting before production.

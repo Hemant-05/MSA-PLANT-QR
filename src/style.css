@@ -272,7 +272,7 @@ button:disabled {
   background: transparent;
   border-bottom: 0;
 }
-.public-header .brand { max-width: 390px; font-weight: 300; }
+.public-header .brand { max-width: 390px; font-size: clamp(1rem, 1.45vw, 1.22rem); font-weight: 300; }
 .public-header .brand img { width: clamp(70px, 9vw, 120px); height: 48px; padding: 0; border: 0; background: transparent; }
 .public-header .brand > span {
   display: flex;
@@ -639,6 +639,21 @@ body:has(.gallery-lightbox[open]) { overflow: hidden; }
   aspect-ratio: 5 / 4;
   object-fit: cover;
   display: block;
+}
+.plant-rare-tag {
+  position: absolute;
+  top: .6rem;
+  left: .6rem;
+  max-width: calc(100% - 1.2rem);
+  background: var(--forest-dark);
+  color: var(--on-forest);
+  border: 1px solid var(--gold);
+  border-radius: 6px;
+  padding: .32rem .55rem;
+  font-size: clamp(.65rem, 1vw, .76rem);
+  font-weight: 700;
+  line-height: 1.2;
+  box-shadow: 0 2px 8px #142e1e33;
 }
 .plant-id {
   position: absolute;
@@ -1285,6 +1300,12 @@ td a { text-decoration: underline; text-underline-offset: 3px; }
 td button { min-height: 34px; padding: .4rem .7rem; font-size: .82rem; }
 .table-actions > * { margin-right: .75rem; }
 .plant-delete-actions { margin-block: .8rem; }
+.plant-admin-filters { display: grid; grid-template-columns: minmax(0, 1fr) minmax(9rem, .4fr); gap: .8rem; align-items: end; }
+.plant-admin-filters .search { width: 100%; min-width: 0; }
+.plant-rare-actions { margin-block: .8rem; }
+button.rare-toggle { white-space: nowrap; background: transparent; color: var(--forest); border: 1px solid #b5c6b2; border-radius: 99px; }
+button.rare-toggle.is-rare { background: var(--sage); color: var(--forest-dark); border-color: #afbd99; }
+button.rare-toggle:hover:not(:disabled) { background: var(--sage-deep); color: var(--forest-dark); }
 .tablewrap input[type="checkbox"] { width: 1.15rem; height: 1.15rem; accent-color: #245442; }
 button.danger-outline { color: #902f26; border-color: #d9a7a0; background: #fffaf8; }
 button.danger-button, button.danger-outline:hover:not(:disabled) { color: white; background: #902f26; }
@@ -1462,8 +1483,8 @@ button.danger-button, button.danger-outline:hover:not(:disabled) { color: white;
   .footer-social-column { display: flex; align-items: center; justify-content: space-between; gap: .8rem; }
   .public-footer .footer-social-column h2 { margin: 0; }
   .footer-columns address { font-size: .84rem; }
-  .site-header-inner { min-height: 64px; padding-block: .55rem; }
-  .public-header .brand { font-size: .85rem; gap: .55rem; }
+  .site-header-inner { min-height: 64px; padding-block: .55rem; gap: .75rem; }
+  .public-header .brand { font-size: clamp(.87rem, 3.6vw, .95rem); gap: .55rem; }
   .public-header .brand > span { min-height: 28px; padding-left: .55rem; }
   .brand img { width: 43px; height: 43px; }
   .hero-layout { padding-block: 1.65rem .7rem; gap: 1.15rem; }
@@ -1515,6 +1536,7 @@ button.danger-button, button.danger-outline:hover:not(:disabled) { color: white;
   .garden-visit-compact p { font-size: .9rem; }
   .pager { gap: .55rem; font-size: .8rem; }
   .pager button { padding: .65rem .75rem; }
+  .plant-admin-filters { grid-template-columns: 1fr; }
   .admin-header { gap: .6rem; }
   .admin-header .brand { font-size: .82rem; }
   .admin-header button { flex-shrink: 0; }

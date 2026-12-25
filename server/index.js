@@ -16,6 +16,7 @@ import { serveImageVariant } from './image-variants.js';
 import { galleryVideo } from './gallery-video.js';
 import { qrLabelPdf, qrLabelSvg } from './qr-label.js';
 import { createPlantSchemaCheck } from './plant-schema.js';
+import { getPlantCatalog, setRarePlants } from './plant-catalog.js';
 import { matchImportFilename, rowsFromPdfFilenames } from '../shared/import-filenames.js';
 import { carouselLabels } from '../shared/carousels.js';
 import { defaultAnnouncement, announcementLines, announcementMaxLength, heroImageSlots, heroImageMaxBytes } from '../shared/site-settings.js';
@@ -45,6 +46,7 @@ const qrUrl = token => base.origin + '/p/' + token;
 const query = async (sql, values = []) => (await db.execute(sql, values))[0];
 const ensurePlantSchema = createPlantSchemaCheck(query);
 const ensurePlantFamily = createPlantSchemaCheck(query, ['family'], '005-plant-family.sql');
+const ensurePlantRare = createPlantSchemaCheck(query, ['rare'], '006-rare-plants.sql');
 const fail = (res, message, status = 400) => res.status(status).json({ error: message });
 const invalid = message => Object.assign(new Error(message), { status: 400 });
 const sessionToken = req => req.headers.cookie?.split(';').map(value => value.trim())
@@ -129,19 +131,8 @@ app.get('/api/site', async (req, res) => {
 });
 
 app.get('/api/plants', async (req, res) => {
-  const page = Math.min(100000, Math.max(1, parseInt(req.query.page, 10) || 1));
-  const search = '%' + String(req.query.q || '').slice(0, 100) + '%';
-  const featured = req.query.featured === '1' ? ' AND featured=1' : '';
-  const hasNames = await ensurePlantSchema();
-  const nameColumns = hasNames ? 'hindi_name,botanical_name' : 'NULL AS hindi_name,NULL AS botanical_name';
-  const where = 'active=1 AND (name LIKE ? OR code LIKE ?' +
-    (hasNames ? ' OR hindi_name LIKE ? OR botanical_name LIKE ?' : '') + ')' + featured;
-  const terms = Array(hasNames ? 4 : 2).fill(search);
-  const [items, totals] = await Promise.all([
-    query(`SELECT code,name,${nameColumns},image_key FROM plants WHERE ${where} ORDER BY code LIMIT 24 OFFSET ${(page - 1) * 24}`, terms),
-    query(`SELECT COUNT(*) total FROM plants WHERE ${where}`, terms),
-  ]);
-  res.json({ items, total: totals[0].total });
+  const [hasNames, hasRare] = await Promise.all([ensurePlantSchema(), ensurePlantRare()]);
+  res.json(await getPlantCatalog(query, req.query, { hasNames, hasRare }));
 });
 
 app.use('/api/qr', (req, res, next) => {
@@ -275,7 +266,13 @@ app.get('/api/admin/ocr/hin.traineddata.gz', (req, res) => {
 app.get('/api/admin/plants', async (req, res) => {
   await ensurePlantSchema();
   await ensurePlantFamily();
+  await ensurePlantRare();
   res.json(await query('SELECT * FROM plants ORDER BY code'));
+});
+
+app.post('/api/admin/plants/rare', async (req, res) => {
+  if (!await ensurePlantRare()) return fail(res, 'Run migrations/006-rare-plants.sql in Hostinger phpMyAdmin to enable rare species tags, then retry.', 503);
+  res.json(await setRarePlants(query, req.body));
 });
 
 app.post('/api/admin/plants/delete', async (req, res) => {
@@ -350,34 +347,34 @@ app.put('/api/admin/plants/:id', requirePlantSchema, plantUpload, async (req, re
   res.json({ ok: true });
 });
 
-app.get(['/api/admin/qr/:id', '/api/admin/qr/:id/:format'], requirePlantSchema, async (req, res) => {
+app.get(['/api/admin/qr/:id', '/api/admin/qr/:id/:format'], async (req, res) => {
   const format = req.params.format ?? 'svg';
   if (format !== 'svg' && format !== 'pdf') return fail(res, 'Label format not found', 404);
-  const [plant] = await query('SELECT code,name,botanical_name,family,token FROM plants WHERE id=?', [req.params.id]);
+  const [plant] = await query('SELECT code,token FROM plants WHERE id=?', [req.params.id]);
   if (!plant) return fail(res, 'Plant not found', 404);
   const url = qrUrl(plant.token);
-  const label = format === 'pdf' ? await qrLabelPdf(url, plant) : await qrLabelSvg(url, plant);
+  const label = format === 'pdf' ? await qrLabelPdf(url, plant.code) : qrLabelSvg(url, plant.code);
   res.set('Cache-Control', 'private, no-store');
   res.attachment(plant.code + '.' + format).type(format).send(label);
 });
 
-app.get('/api/admin/export', requirePlantSchema, async (req, res, next) => {
+app.get('/api/admin/export', async (req, res, next) => {
   const format = req.query.format ?? 'svg';
   if (format !== 'svg' && format !== 'pdf') return fail(res, 'Label format not found', 404);
-  const rows = await query('SELECT code,name,botanical_name,family,token FROM plants ORDER BY code');
+  const rows = await query('SELECT code,name,token FROM plants ORDER BY code');
   const zip = archiver('zip');
   zip.once('error', next);
   res.once('close', () => {
     if (!res.writableFinished) zip.abort();
   });
   res.set('Cache-Control', 'private, no-store');
-  res.attachment('qr-plates-8x4-' + format + '.zip');
+  res.attachment('qr-labels-' + format + '.zip');
   zip.pipe(res);
   try {
     for (const plant of rows) {
       if (res.destroyed) return;
       const url = qrUrl(plant.token);
-      const label = format === 'pdf' ? await qrLabelPdf(url, plant) : await qrLabelSvg(url, plant);
+      const label = format === 'pdf' ? await qrLabelPdf(url, plant.code) : qrLabelSvg(url, plant.code);
       if (res.destroyed) return;
       zip.append(label, { name: plant.code + '.' + format });
     }

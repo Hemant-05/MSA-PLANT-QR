@@ -107,7 +107,7 @@ function PlantForm({ plant, submit, close, busy }) {
         <label>English name<input name="name" defaultValue={plant?.name} maxLength={255} required /></label>
         <label>Hindi name<input name="hindi_name" lang="hi" defaultValue={plant?.hindi_name || ''} maxLength={255} /></label>
         <label>Botanical name<input name="botanical_name" defaultValue={plant?.botanical_name || ''} maxLength={255} /></label>
-        <label>Plant family<input name="family" defaultValue={plant?.family || ''} maxLength={255} placeholder="e.g. Verbenaceae" /><small>Used on the 8 × 4 inch QR plate.</small></label>
+        <label>Plant family<input name="family" defaultValue={plant?.family || ''} maxLength={255} placeholder="e.g. Verbenaceae" /><small>Optional plant information.</small></label>
         <label>{plant ? 'Replace photo (optional)' : 'Plant photo'}
           <input name="image" type="file" accept="image/jpeg,image/png,image/webp" required={!plant} />
           <small>JPG, PNG or WebP</small>
@@ -133,14 +133,16 @@ function PlantForm({ plant, submit, close, busy }) {
   );
 }
 
-function PlantTable({ rows, edit, busy, error, onDelete }) {
+function PlantTable({ rows, edit, busy, error, onDelete, onRare }) {
   const [search, setSearch] = useState('');
+  const [rarity, setRarity] = useState('all');
   const [selected, setSelected] = useState(new Set());
   const [pending, setPending] = useState(null);
   const [confirmation, setConfirmation] = useState('');
   const deletionDialog = React.useRef(null);
   const filter = search.trim().toLowerCase();
-  const matches = rows.filter(plant => [plant.code, plant.name, plant.hindi_name, plant.botanical_name, plant.family].join(' ').toLowerCase().includes(filter));
+  const matches = rows.filter(plant => (rarity === 'all' || Boolean(plant.rare) === (rarity === 'rare')) &&
+    [plant.code, plant.name, plant.hindi_name, plant.botanical_name, plant.family].join(' ').toLowerCase().includes(filter));
   const selectedIds = rows.map(plant => String(plant.id)).filter(id => selected.has(id));
   const allVisible = matches.length > 0 && matches.every(plant => selected.has(String(plant.id)));
   const someVisible = matches.some(plant => selected.has(String(plant.id)));
@@ -167,7 +169,20 @@ function PlantTable({ rows, edit, busy, error, onDelete }) {
 
   return (
     <>
-      <label className="search">Search plant records<input type="search" value={search} onChange={event => setSearch(event.target.value)} /></label>
+      <div className="plant-admin-filters">
+        <label className="search">Search plant records<input type="search" value={search} onChange={event => setSearch(event.target.value)} /></label>
+        <label>Species tag<select value={rarity} onChange={event => setRarity(event.target.value)}>
+          <option value="all">All plants</option><option value="rare">Rare species</option><option value="regular">Not marked rare</option>
+        </select></label>
+      </div>
+      {rows.length > 0 && (
+        <div className="admin-actions plant-rare-actions">
+          <button type="button" disabled={busy || !selectedIds.length} onClick={() => onRare(selectedIds, true)}>
+            Mark selected as rare{selectedIds.length ? ' (' + selectedIds.length + ')' : ''}
+          </button>
+          <button type="button" className="outline" disabled={busy || !selectedIds.length} onClick={() => onRare(selectedIds, false)}>Remove rare tags from selected</button>
+        </div>
+      )}
       {rows.length > 0 && (
         <div className="admin-actions plant-delete-actions">
           <button type="button" className="danger-outline" disabled={busy || !selectedIds.length}
@@ -203,13 +218,13 @@ function PlantTable({ rows, edit, busy, error, onDelete }) {
           </div>
         </dialog>
       )}
-      {matches.length === 0 ? <p>{filter ? 'No matching records.' : 'Add a plant to create its QR label.'}</p> : (
+      {matches.length === 0 ? <p>{filter || rarity !== 'all' ? 'No matching records.' : 'Add a plant to create its QR label.'}</p> : (
         <div className="tablewrap">
           <table>
             <thead><tr><th scope="col"><input type="checkbox" aria-label="Select all visible plants" checked={allVisible} disabled={busy}
               ref={input => { if (input) input.indeterminate = someVisible && !allVisible; }}
               onChange={event => toggle(matches.map(plant => String(plant.id)), event.target.checked)} /></th>
-              <th scope="col">ID</th><th scope="col">Name</th><th scope="col">Family</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
+              <th scope="col">ID</th><th scope="col">Name</th><th scope="col">Family</th><th scope="col">Rare species</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
             <tbody>
               {matches.map(plant => (
                 <tr key={plant.id}>
@@ -217,13 +232,20 @@ function PlantTable({ rows, edit, busy, error, onDelete }) {
                     disabled={busy} onChange={event => toggle([String(plant.id)], event.target.checked)} /></td>
                   <td>{plant.code}</td><td>{plant.name}{plant.hindi_name && <div lang="hi">{plant.hindi_name}</div>}{plant.botanical_name && <i>{plant.botanical_name}</i>}</td>
                   <td>{plant.family || <small>Not specified</small>}</td>
+                  <td><button type="button" className={'rare-toggle' + (plant.rare ? ' is-rare' : '')}
+                    disabled={busy} aria-pressed={Boolean(plant.rare)}
+                    aria-label={'Rare species tag for ' + plant.code}
+                    title={plant.rare ? 'Remove rare species tag' : 'Mark as rare species'}
+                    onClick={() => onRare([String(plant.id)], !plant.rare)}>
+                    {plant.rare ? 'Rare ✓' : 'Mark rare'}
+                  </button></td>
                   <td><span className={'plant-status' + (plant.active ? ' published' : '')}>{plant.active ? 'Published' : 'Archived'}</span></td>
                   <td className="table-actions">
                     <button disabled={busy} onClick={() => edit(plant)}>Edit</button>
                     <button type="button" className="danger-outline" disabled={busy}
                       onClick={() => confirmDelete({ scope: 'selected', ids: [String(plant.id)] }, plant.code)}>Delete</button>
                     <a href={'/api/admin/qr/' + plant.id}>Download SVG</a>
-                    <a href={'/api/admin/qr/' + plant.id + '/pdf'}>Download 8 × 4 PDF</a>
+                    <a href={'/api/admin/qr/' + plant.id + '/pdf'}>Download QR PDF</a>
                     {plant.active && <a href={'/p/' + plant.token} target="_blank" rel="noreferrer">Preview guide ↗</a>}
                   </td>
                 </tr>
@@ -367,8 +389,8 @@ export default function Admin({ brand }) {
             <button key={key} aria-pressed={tab === key} className={tab === key ? 'selected' : ''} disabled={busy}
               onClick={() => { setTab(key); setEditor(null); setStatus(''); setError(''); if (key !== 'import') setImportReview(null); }}>{title}</button>
           ))}
-          <a className="btn outline" href="/api/admin/export?format=pdf">Export QR plates PDF (ZIP)</a>
-          <a className="btn outline" href="/api/admin/export?format=svg">Export QR plates SVG (ZIP)</a>
+          <a className="btn outline" href="/api/admin/export?format=pdf">Export QR labels PDF (ZIP)</a>
+          <a className="btn outline" href="/api/admin/export?format=svg">Export QR labels SVG (ZIP)</a>
         </aside>
         <section>
           <h1>{sections[tab]}</h1>
@@ -381,8 +403,12 @@ export default function Admin({ brand }) {
                 {!editor && <button disabled={busy} onClick={() => openEditor(null)}>Add a plant</button>}
               </div>
               {editor && <PlantForm key={editor.plant?.id || 'new'} plant={editor.plant} submit={submit} close={() => setEditor(null)} busy={busy} />}
-              <p>Print QR plates at actual size (8 × 4 inches, landscape). Fill in missing botanical names and families before printing. Each plate keeps its existing scan link.</p>
-              <PlantTable rows={rows} busy={busy} error={error} edit={openEditor} onDelete={(request, done) => run(
+              <p>Mark rare species to display them first in the public plant collection. QR labels and scan links stay unchanged.</p>
+              <PlantTable rows={rows} busy={busy} error={error} edit={openEditor}
+                onRare={(ids, rare) => run(() => api('/admin/plants/rare', json('POST', { ids, rare })), {
+                  message: rare ? 'Rare species tag applied. Published rare plants appear first in the collection.' : 'Rare species tag removed.',
+                })}
+                onDelete={(request, done) => run(
                 () => api('/admin/plants/delete', json('POST', request)),
                 {
                   onSuccess: () => { setEditor(null); setNameReview(null); done(); },
