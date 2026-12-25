@@ -69,6 +69,8 @@ function YouTubeIcon() {
 const lineIcons = {
   leaf: <><path d="M20 4C12 4 5 8 5 15a5 5 0 0 0 5 5c7 0 11-7 10-16Z" /><path d="M3 21 14 10" /></>,
   calendar: <><rect x="3" y="5" width="18" height="16" rx="3" /><path d="M7 3v4m10-4v4M3 10h18m-13 5 2 2 5-5" /></>,
+  factory: <><path d="M3 21V10l6 4V9l6 4V5h4l2 16Z" /><path d="M7 17h1m4 0h1m4 0h1" /></>,
+  home: <><path d="m3 10 9-7 9 7M5 9v12h14V9M10 21v-6h4v6" /><path d="M9.5 10.5h5" /></>,
   phone: <path d="M8 3H5a2 2 0 0 0-2 2c0 8.8 7.2 16 16 16a2 2 0 0 0 2-2v-3l-5-2-2 3a13 13 0 0 1-7-7l3-2-2-5Z" />,
   mail: <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 7 9 6 9-6" /></>,
   location: <><path d="M20 10c0 6-8 11-8 11S4 16 4 10a8 8 0 1 1 16 0Z" /><circle cx="12" cy="10" r="2.5" /></>,
@@ -558,9 +560,27 @@ function About({ about, gallery, blog, heroImageKey }) {
       </section>
       <section className="section about-details" aria-labelledby="about-story-title">
         <div className="about-story">
-          <h2 id="about-story-title">A tradition of care, carried forward</h2>
-          <p>Vaidya Ganesh Ram Chouhan founded Mahashakti Ayurved in 1990 with a belief that people should understand the ingredients they use and feel comfortable asking questions about their care.</p>
-          <p>The family brings together Ayurvedic practitioners and formulation specialists, combining traditional knowledge with contemporary formulation practices. Mr. Ashish Chouhan now continues that work across its manufacturing, consultation, physiotherapy and botanical garden operations.</p>
+          <h2 id="about-story-title">Our Story <BrandIcon name="leaf-accent" /></h2>
+          <p className="about-story-lead">Some journeys begin not with a destination, but with curiosity.</p>
+          <ol className="about-story-timeline">
+            <li>
+              <span className="story-milestone-icon"><BrandIcon name="botanical-garden" /></span>
+              <p>Vaidya Ganesh Ram Chauhan spent years gathering rare medicinal plants from different parts of India. His efforts helped shape Mahashakti’s medicinal garden.</p>
+            </li>
+            <li>
+              <span className="story-milestone-icon"><LineIcon name="calendar" /></span>
+              <p>In 1990, Mahashakti Ayurved began its journey in Narmadapuram, Madhya Pradesh.</p>
+            </li>
+            <li>
+              <span className="story-milestone-icon"><LineIcon name="factory" /></span>
+              <p>Over time, Ayurvedic consultations, Panchakarma services, and our own medicine manufacturing unit became part of that journey.</p>
+            </li>
+            <li>
+              <span className="story-milestone-icon"><LineIcon name="home" /></span>
+              <p>Today, our purpose remains the same: to make Ayurveda easier to understand and bring it closer to everyday life.</p>
+            </li>
+          </ol>
+          <p className="about-story-motto"><LineIcon name="leaf" /><strong>Ayurveda in every home.</strong></p>
           <a className="about-story-link" href="#facilities-title">See our facilities <span aria-hidden="true">→</span></a>
         </div>
         <section className="about-mission" aria-labelledby="about-mission-title">
