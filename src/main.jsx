@@ -122,7 +122,7 @@ function NavigationDrawer({ route }) {
                 onClick={() => drawer.current?.close()}>{label}<span aria-hidden="true">›</span></a>
             ))}
           </nav>
-          {route && <a className="btn drawer-contact leaf-button" href="#get-in-touch"
+          {route && <a className="btn drawer-contact leaf-button" href={gardenPhone}
             onClick={() => drawer.current?.close()}><BrandIcon name="phone" />Contact us</a>}
         </div>
       </dialog>
@@ -132,6 +132,7 @@ function NavigationDrawer({ route }) {
 
 function PlantCard({ plant, eager, catalog }) {
   const [hue, setHue] = useState(null);
+  const NameHeading = catalog ? 'h3' : 'h4';
   return (
     <article className="plant" style={hue != null ? { '--plant-hue': hue } : undefined} {...cardPress}>
       <div className="plant-photo">
@@ -139,11 +140,13 @@ function PlantCard({ plant, eager, catalog }) {
           sizes="(max-width: 800px) 45vw, 290px"
           loading={eager ? 'eager' : 'lazy'} decoding="async" alt={plant.name}
           onLoad={event => setHue(plantPhotoHue(event.currentTarget))} onError={() => setHue(null)} />
-        {catalog && Boolean(plant.rare) && <span className="plant-rare-tag">Rare species</span>}
         <small className="plant-id">{plant.code}</small>
       </div>
       <div className="plant-specimen">
-        <h3>{plant.name}</h3>
+        <div className="plant-heading">
+          <NameHeading>{plant.name}</NameHeading>
+          {Boolean(plant.rare) && <span className="plant-rare-tag"><LineIcon name="leaf" />Rare</span>}
+        </div>
         {plant.hindi_name && <p className="plant-hindi" lang="hi">{plant.hindi_name}</p>}
         {plant.botanical_name && (
           <dl className="plant-botanical"><dt>Botanical name</dt><dd>{plant.botanical_name}</dd></dl>
@@ -415,8 +418,8 @@ function PlantCatalog() {
 }
 
 function Home({ introduction, gallery, backgroundKey }) {
-  const [featured, error] = useLoad('/plants?featured=1');
-  const specimens = (featured?.items || []).map(plant => ({
+  const [showcase, error] = useLoad('/plants/showcase');
+  const specimens = (showcase?.carousel || []).map(plant => ({
     id: 'plant-' + plant.code, code: plant.code, caption: plant.name, file_key: plant.image_key,
   }));
   const combinedSlides = [...gallery, ...specimens];
@@ -454,8 +457,19 @@ function Home({ introduction, gallery, backgroundKey }) {
           <a className="btn outline leaf-button" href="/plants">View all plants →</a>
         </div>
         {error ? <p role="alert" className="notice">{error.message}</p>
-          : !featured ? <p className="loading-state" role="status">Loading featured plants…</p>
-          : featured.items.length ? <PlantCards items={featured.items.slice(0, 8)} />
+          : !showcase ? <p className="loading-state" role="status">Loading featured plants…</p>
+          : showcase.rare.length || showcase.featured.length ? (
+            <div className="featured-groups">
+              {showcase.rare.length > 0 && <section className="featured-group" aria-labelledby="home-rare-title">
+                <h3 id="home-rare-title" className="featured-group-title">Rare plants</h3>
+                <PlantCards items={showcase.rare} />
+              </section>}
+              {showcase.featured.length > 0 && <section className="featured-group" aria-labelledby="home-featured-title">
+                <h3 id="home-featured-title" className="featured-group-title">Featured selection</h3>
+                <PlantCards items={showcase.featured} />
+              </section>}
+            </div>
+          )
           : <div className="empty"><h3>No plants are featured yet</h3><a className="btn outline" href="/plants">Browse all plants</a></div>}
       </section>
       <section className="story-band">
@@ -833,7 +847,7 @@ function Public({ route }) {
         <div className="site-header-inner">
           <Brand />
           <nav className="desktop-navigation" aria-label="Main navigation">{links}</nav>
-          <a className="btn contact-trigger leaf-button" href="#get-in-touch"><BrandIcon name="phone" />Contact us</a>
+          <a className="btn contact-trigger leaf-button" href={gardenPhone}><BrandIcon name="phone" />Contact us</a>
           <NavigationDrawer route={route} />
         </div>
       </header>

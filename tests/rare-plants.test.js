@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { getPlantCatalog, setRarePlants } from '../server/plant-catalog.js';
+import { getHomePlants, getPlantCatalog, setRarePlants } from '../server/plant-catalog.js';
 import { createPlantSchemaCheck } from '../server/plant-schema.js';
 
 test('rare species sort before pagination and search applies to both groups', async () => {
@@ -29,6 +29,46 @@ test('featured collection retains code ordering, and older schemas fall back saf
   assert.match(calls[0], /NULL AS hindi_name,NULL AS botanical_name,0 AS rare/);
   assert.match(calls[0], /ORDER BY code ASC/);
   assert.doesNotMatch(calls[0], /rare DESC/);
+});
+
+test('home showcase gets four published rare and four nonrare featured plants independently', async () => {
+  const calls = [];
+  const rows = Array.from({ length: 10 }, (_, index) => ({
+    code: `MB${String(index + 1).padStart(3, '0')}`,
+    active: index !== 0,
+    rare: index < 6 ? 1 : 0,
+    featured: index !== 1,
+  }));
+  const query = async sql => {
+    calls.push(sql);
+    const limit = Number(sql.match(/LIMIT (\d+)$/)[1]);
+    return rows.filter(row => row.active &&
+      (!sql.includes('rare=1') || row.rare === 1) &&
+      (!sql.includes('rare=0') || row.rare === 0) &&
+      (!sql.includes('featured=1') || row.featured)).slice(0, limit);
+  };
+  const result = await getHomePlants(query, { hasNames: true, hasRare: true });
+  assert.deepEqual(result.rare.map(row => row.code), ['MB002', 'MB003', 'MB004', 'MB005']);
+  assert.deepEqual(result.featured.map(row => row.code), ['MB007', 'MB008', 'MB009', 'MB010']);
+  assert.deepEqual(result.carousel.map(row => row.code), ['MB003', 'MB004', 'MB005', 'MB006', 'MB007', 'MB008', 'MB009', 'MB010']);
+  assert.match(calls[0], /WHERE active=1 AND rare=1 ORDER BY code ASC LIMIT 4$/);
+  assert.match(calls[1], /WHERE active=1 AND featured=1 AND rare=0 ORDER BY code ASC LIMIT 4$/);
+  assert.match(calls[2], /WHERE active=1 AND featured=1 ORDER BY code ASC LIMIT 24$/);
+  for (const sql of calls) assert.doesNotMatch(sql, /token|pdf_key/);
+});
+
+test('home showcase works with no rare column or empty groups', async () => {
+  const calls = [];
+  const query = async sql => { calls.push(sql); return []; };
+  assert.deepEqual(await getHomePlants(query, { hasNames: false, hasRare: false }), { rare: [], featured: [], carousel: [] });
+  assert.equal(calls.length, 2);
+  for (const sql of calls) {
+    assert.match(sql, /NULL AS hindi_name,NULL AS botanical_name,0 AS rare/);
+    assert.doesNotMatch(sql, /rare=[01]/);
+  }
+  calls.length = 0;
+  assert.deepEqual(await getHomePlants(query, { hasNames: true, hasRare: true }), { rare: [], featured: [], carousel: [] });
+  assert.equal(calls.length, 3);
 });
 
 test('rare tag updates only the selected, unique IDs and can clear tags', async () => {

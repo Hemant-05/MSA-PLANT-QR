@@ -61,7 +61,8 @@ For API clients, send multipart `POST /api/admin/import` with the existing admin
 
 - For an existing database, apply `migrations/006-rare-plants.sql` once if the rare column is missing. Fresh installs include the column. The application also attempts this migration automatically if its database user has ALTER privileges.
 - In **Admin → Plant collection**, click **Mark rare** in a plant's Rare species column, or select records and use **Mark selected as rare**. Click the active tag or use **Remove rare tags from selected** to undo the marking. Use the Species tag filter to review rare or unmarked plants.
-- The public Plants page shows marked, published plants first, sorted by their plant ID within each group. Search and pagination follow this priority. Rare plants have a visible Rare species badge. Archived plants stay hidden; Home featured ordering and QR scan links are unchanged.
+- The public Plants page shows marked, published plants first, sorted by their plant ID within each group. Search and pagination follow this priority. Rare plants have a visible Rare badge. Archived plants stay hidden and QR scan links are unchanged.
+- Home's Featured plants section displays up to four published rare plants, followed by up to four published nonrare plants marked featured by the admin. Plants with both tags appear only in the rare row; empty groups are hidden. The hero carousel keeps its existing featured-photo selection.
 - Existing plants and new imports default to unmarked. Only mark plants the garden has confirmed are rare.
 
 ## QR label exports and optional family details

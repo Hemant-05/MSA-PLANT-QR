@@ -607,6 +607,15 @@ body:has(.gallery-lightbox[open]) { overflow: hidden; }
   padding-bottom: 1.25rem;
 }
 .featured-section .plants { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.featured-groups { display: grid; gap: clamp(1.65rem, 3vw, 2.6rem); }
+.featured-group-title {
+  color: var(--forest);
+  font-size: clamp(1rem, 1.6vw, 1.25rem);
+  font-weight: 700;
+  letter-spacing: -.015em;
+  margin: 0 0 .85rem;
+}
+.featured-section .featured-group .plants { margin-top: 0; }
 
 .plants {
   display: grid;
@@ -641,20 +650,22 @@ body:has(.gallery-lightbox[open]) { overflow: hidden; }
   display: block;
 }
 .plant-rare-tag {
-  position: absolute;
-  top: .6rem;
-  left: .6rem;
-  max-width: calc(100% - 1.2rem);
-  background: var(--forest-dark);
-  color: var(--on-forest);
-  border: 1px solid var(--gold);
-  border-radius: 6px;
-  padding: .32rem .55rem;
-  font-size: clamp(.65rem, 1vw, .76rem);
+  display: inline-flex;
+  align-items: center;
+  gap: .26rem;
+  flex: none;
+  white-space: nowrap;
+  background: #fff6dd;
+  color: #254629;
+  border: 1px solid #e5d2a3;
+  border-radius: 999px;
+  padding: .22rem .5rem .22rem .38rem;
+  font-size: clamp(.7rem, 1vw, .8rem);
   font-weight: 700;
+  letter-spacing: .025em;
   line-height: 1.2;
-  box-shadow: 0 2px 8px #142e1e33;
 }
+.plant-rare-tag .line-icon { width: .8rem; height: .8rem; color: #597241; flex: none; }
 .plant-id {
   position: absolute;
   right: .6rem;
@@ -670,8 +681,10 @@ body:has(.gallery-lightbox[open]) { overflow: hidden; }
   overflow-wrap: anywhere;
 }
 .plant-specimen { display: flex; flex: 1; flex-direction: column; gap: .35rem; padding: .9rem 1rem 1.05rem; }
+.plant-heading { display: flex; align-items: center; flex-wrap: wrap; gap: .3rem .5rem; }
+.plant-heading > :is(h3, h4) { flex: 1 1 auto; min-width: 0; max-width: 100%; }
 .plant-specimen p { margin: 0; overflow-wrap: anywhere; }
-.plant h3 { margin: 0; overflow-wrap: anywhere; font: 600 clamp(1rem, 1.6vw, 1.4rem)/1.18 var(--serif); }
+.plant :is(h3, h4) { margin: 0; overflow-wrap: anywhere; font: 600 clamp(1rem, 1.6vw, 1.4rem)/1.18 var(--serif); }
 .plant-hindi { font-size: .94rem; font-weight: 650; color: var(--plant-accent); }
 .plant-specimen .plant-botanical {
   margin: auto 0 0;
@@ -1509,7 +1522,8 @@ button.danger-button, button.danger-outline:hover:not(:disabled) { color: white;
   .featured-section .section-head { gap: .55rem; margin-bottom: .9rem; }
   .featured-section .plants { margin-top: 0; }
   .plant-specimen { padding: .65rem .65rem .78rem; }
-  .plant h3 { font-size: .98rem; }
+  .plant :is(h3, h4) { font-size: .98rem; }
+  .plant-rare-tag { font-size: .68rem; }
   .form-grid { grid-template-columns: minmax(0, 1fr); }
   .about-hero { padding-top: 1.9rem; gap: 1.35rem; }
   .about-hero h1, .catalog h1 { font-size: clamp(2rem, 8vw, 3rem); }

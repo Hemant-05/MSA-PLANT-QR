@@ -16,7 +16,7 @@ import { serveImageVariant } from './image-variants.js';
 import { galleryVideo } from './gallery-video.js';
 import { qrLabelPdf, qrLabelSvg } from './qr-label.js';
 import { createPlantSchemaCheck } from './plant-schema.js';
-import { getPlantCatalog, setRarePlants } from './plant-catalog.js';
+import { getHomePlants, getPlantCatalog, setRarePlants } from './plant-catalog.js';
 import { matchImportFilename, rowsFromPdfFilenames } from '../shared/import-filenames.js';
 import { carouselLabels } from '../shared/carousels.js';
 import { defaultAnnouncement, announcementLines, announcementMaxLength, heroImageSlots, heroImageMaxBytes } from '../shared/site-settings.js';
@@ -133,6 +133,11 @@ app.get('/api/site', async (req, res) => {
 app.get('/api/plants', async (req, res) => {
   const [hasNames, hasRare] = await Promise.all([ensurePlantSchema(), ensurePlantRare()]);
   res.json(await getPlantCatalog(query, req.query, { hasNames, hasRare }));
+});
+
+app.get('/api/plants/showcase', async (req, res) => {
+  const [hasNames, hasRare] = await Promise.all([ensurePlantSchema(), ensurePlantRare()]);
+  res.json(await getHomePlants(query, { hasNames, hasRare }));
 });
 
 app.use('/api/qr', (req, res, next) => {
